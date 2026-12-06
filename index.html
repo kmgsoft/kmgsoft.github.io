@@ -1,53 +1,35 @@
 <!DOCTYPE html>
-<html lang="ko"><head>
+<html lang="ko">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>케이엠지소프트 - 시설물 조사 앱</title>
+<title>케이엠지소프트</title>
 <style>
-body{margin:0;font-family:-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#f5f5f5;color:#222;line-height:1.6}
-.wrap{max-width:760px;margin:0 auto;padding:24px 16px}
-.card{background:#fff;border:1px solid #e0e0e0;border-radius:14px;padding:20px 22px;margin-bottom:14px}
-h1{font-size:24px;margin:0 0 6px}h2{font-size:17px;margin:0 0 10px}
-.sub{color:#666;margin:0}
-table{width:100%;border-collapse:collapse}td{padding:6px 0;vertical-align:top}td:first-child{width:120px;color:#666}
-a{color:#1565c0}footer{text-align:center;color:#888;font-size:13px;padding:10px 0 30px}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+       background:#f4f6f8;color:#1f2933;padding:24px;line-height:1.35}
+  .hero{font-size:40px;font-weight:800;letter-spacing:-1px;margin:0 0 40px;text-align:center}
+  .btns{display:flex;flex-direction:column;gap:14px;width:100%;max-width:360px}
+  .btn{display:block;text-align:center;text-decoration:none;font-size:17px;font-weight:700;
+       padding:18px 20px;border-radius:14px;cursor:pointer;
+       transition:filter .12s ease,transform .02s ease;box-shadow:0 1px 3px rgba(16,24,40,.08),0 1px 2px rgba(16,24,40,.04)}
+  .btn:hover{filter:brightness(1.05)}
+  .btn:active{transform:translateY(1px)}
+  .btn-primary{background:#1565c0;color:#fff}
+  .btn-sub{background:#fff;color:#1f2933;border:1px solid #e2e6ea}
+  footer{margin-top:48px;color:#9aa5b1;font-size:13px;text-align:center}
+  .brand{position:fixed;right:18px;bottom:16px;color:#9aa5b1;font-size:13px;font-weight:700;letter-spacing:.5px}
+  @media (max-width:480px){ .hero{font-size:30px} }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="card">
-    <h1>케이엠지소프트</h1>
-    <p class="sub">현장 시설물 조사·점검 업무용 안드로이드 앱을 개발·운영합니다.</p>
+  <h1 class="hero">시설물관리 앱 전용<br>자료 만들기</h1>
+  <div class="btns">
+    <a class="btn btn-primary" href="tool.html">시설물 자료 만들기</a>
+    <a class="btn btn-sub" href="privacy.html">개인정보처리방침</a>
   </div>
-  <div class="card">
-    <h2>앱 소개 - 시설물조사</h2>
-    <p>지도 위에 시설물 위치를 표시하고, 현장 사진 촬영·점검 결과 기록·조사 데이터(CSV) 관리를 한 번에 할 수 있는 업무용 앱입니다.</p>
-    <ul>
-      <li>시설물 위치 지도 표시 및 검색</li>
-      <li>현장 사진 촬영(원거리·근거리) 및 정리</li>
-      <li>점검 상태·결과 기록, 진행 현황 확인</li>
-      <li>공간데이터(행정경계·도로구간 등) 불러오기</li>
-    </ul>
-  </div>
-  <div class="card">
-    <h2>구독 및 이용 안내</h2>
-    <p>구독 결제는 Google Play를 통해 처리되며, 결제 즉시 서비스 이용이 시작됩니다. 요금·자동갱신·환불은 Google Play 정책을 따릅니다.</p>
-    <p>반복적인 환불, 무료 체험 중복 수령, 비정상적·우회적 결제, 앱 변조 등 부정이용이 확인되면 해당 계정 및 연결된(동일 이용자로 판단되는) 계정의 이용이 제한될 수 있습니다. 자세한 내용은 <a href="terms.html">이용약관</a>을 확인해 주세요.</p>
-  </div>
-  <div class="card">
-    <h2>사업자 정보</h2>
-    <table>
-      <tbody><tr><td>상호</td><td>케이엠지소프트</td></tr>
-      <tr><td>대표자</td><td>김서준</td></tr>
-      <tr><td>사업자등록번호</td><td>247-10-03361</td></tr>
-      <tr><td>주소</td><td>전북특별자치도 전주시 덕진구 기린대로 342, 101동 1701호</td></tr>
-      <tr><td>이메일</td><td><a href="mailto:alsrn880311@naver.com">alsrn880311@naver.com</a></td></tr>
-    </tbody></table>
-  </div>
-  <div class="card">
-    <h2>정책</h2>
-    <p><a href="privacy.html">개인정보처리방침</a> &nbsp;·&nbsp; <a href="terms.html">이용약관</a></p>
-  </div>
-  <footer>© 2026 케이엠지소프트. All rights reserved.</footer>
-</div>
-</body></html>
+  <footer>© 2026 케이엠지소프트</footer>
+  <span class="brand">KMGSoft</span>
+</body>
+</html>
