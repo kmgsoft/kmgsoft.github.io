@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공유자료 올리기 · 케이엠지소프트</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4f6f8;color:#1f2933;line-height:1.45}
+.wrap{max-width:720px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:24px;margin:8px 0 4px}
+.sub{color:#616e7c;font-size:14px;margin:0 0 20px}
+.card{background:#fff;border:1px solid #e2e6ea;border-radius:14px;padding:18px;margin:0 0 14px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+label{display:block;font-size:13px;color:#52606d;margin:10px 0 4px}
+input[type=email],input[type=password],input[type=text],textarea{width:100%;padding:11px 12px;border:1px solid #cbd2d9;border-radius:10px;font-size:15px;font-family:inherit}
+textarea{min-height:120px}
+button{border:0;border-radius:10px;padding:11px 16px;font-size:15px;font-weight:700;cursor:pointer;margin:6px 6px 0 0}
+button:disabled{opacity:.5;cursor:default}
+.b1{background:#1565c0;color:#fff}.b2{background:#2e7d32;color:#fff}.b3{background:#00838f;color:#fff}.b4{background:#6a1b9a;color:#fff}.b5{background:#757575;color:#fff}.b6{background:#c62828;color:#fff}
+.msg{font-size:14px;margin-top:10px;white-space:pre-line}
+.err{color:#c62828}.ok{color:#2e7d32}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.meta{font-size:13px;color:#52606d;white-space:pre-line;margin:6px 0}
+.bar{height:8px;background:#e4e7eb;border-radius:4px;overflow:hidden;margin-top:8px;display:none}.bar>div{height:100%;width:0;background:#1565c0;transition:width .2s}
+.hidden{display:none}
+a.back{color:#1565c0;text-decoration:none;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← 처음으로</a>
+  <h1>공유자료 올리기</h1>
+  <p class="sub">앱과 같은 아이디로 로그인합니다. 웹 로그인은 앱의 기기 로그인(1대 제한)에 영향을 주지 않습니다.<br>자료를 올린 계정(업로드 계정) 1명만 자료를 바꾸고 공유 아이디를 관리할 수 있습니다.</p>
+
+  <div id="loginCard" class="card">
+    <label>아이디(이메일)</label><input id="em" type="email" autocomplete="username">
+    <label>비밀번호</label><input id="pw" type="password" autocomplete="current-password">
+    <button class="b1" id="loginBtn">로그인</button>
+    <div id="loginMsg" class="msg"></div>
+  </div>
+
+  <div id="verifyCard" class="card hidden">
+    <b>메일 인증이 필요합니다</b>
+    <div class="msg" id="verifyMsg"></div>
+    <button class="b1" id="verifyDone">인증 완료했어요</button><button class="b5" id="verifyResend">인증메일 다시 보내기</button><button class="b5" id="logout2">로그아웃</button>
+  </div>
+
+  <div id="mainCard" class="hidden">
+    <div class="card"><div class="row"><div id="who"></div><div><button class="b2" id="newBtn">+ 새 공유자료</button><button class="b5" id="logoutBtn">로그아웃</button></div></div></div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// Firebase 설정 (웹 앱 등록 후 받은 값으로 바꿀 수 있음)
+const FB = { apiKey: "AIzaSyAZs4r6dXDTVto7j8dNJ63MX_o19tel5FI", authDomain: "kmgsoft-server.firebaseapp.com", projectId: "kmgsoft-server", messagingSenderId: "657963769025" };
+firebase.initializeApp(FB);
+const auth = firebase.auth(), db = firebase.firestore();
+const CHUNK = 900000;
+let rtdb = null; // 실시간DB (config/public.rtdbUrl)
+const $ = id => document.getElementById(id);
+// 화면 전환
+function show(which){ ["loginCard","verifyCard","mainCard"].forEach(k=>$(k).classList.toggle("hidden",k!==which)); }
+// 날짜 표시
+function dt(t){ if(!t) return "-"; const d=new Date(t); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+// 크기 표시
+function mb(b){ return b<1048576? Math.round(b/1024)+"KB" : (b/1048576).toFixed(1)+"MB"; }
+// 내 이메일 (소문자)
+function me(){ return (auth.currentUser?.email||"").trim().toLowerCase(); }
+// 실시간DB 키용 이메일 (점→쉼표)
+function ekey(e){ return e.trim().toLowerCase().split(".").join(","); }
+// 오류 → 한글
+function emsg(e){ const c=e&&e.code||""; if(c.includes("permission-denied")||c.includes("PERMISSION_DENIED")) return "권한 없음 (업로드 계정만 가능하거나 서버 규칙 미적용)"; if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"||c==="auth/invalid-login-credentials") return "아이디 또는 비밀번호가 틀렸습니다"; if(c==="auth/too-many-requests") return "시도가 너무 많습니다. 잠시 후 다시 해주세요"; if(c==="auth/network-request-failed") return "인터넷 연결을 확인하세요"; return (e&&e.message)||String(e); }
+// 실시간DB 준비
+async function getRtdb(){ if(rtdb) return rtdb; const s=await db.collection("config").doc("public").get(); const url=(s.exists&&s.get("rtdbUrl")||"").trim(); if(!url) throw new Error("실시간 서버 주소(config/public.rtdbUrl)가 아직 설정되지 않았습니다"); rtdb=firebase.app().database(url); return rtdb; }
+// SHA-256 (앱과 같은 방식)
+async function sha(buf){ const h=await crypto.subtle.digest("SHA-256",buf); return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
+
+// 로그인
+$("loginBtn").onclick = async ()=>{ $("loginMsg").textContent="로그인 중..."; $("loginMsg").className="msg";
+  try{ await auth.signInWithEmailAndPassword($("em").value.trim(), $("pw").value); }catch(e){ $("loginMsg").textContent=emsg(e); $("loginMsg").className="msg err"; } };
+$("pw").addEventListener("keydown",e=>{ if(e.key==="Enter") $("loginBtn").click(); });
+$("logoutBtn").onclick = $("logout2").onclick = ()=>auth.signOut();
+// 로그인 상태 바뀌면: 테스터·인증예외·메일인증 확인 → 목록
+auth.onAuthStateChanged(async u=>{ if(!u){ show("loginCard"); return; }
+  let exempt=false; try{ const s=await db.collection("users").doc(u.uid).get(); exempt = s.exists && (s.get("isTester")===true || s.get("verifyExempt")===true); }catch(e){}
+  if(!exempt && !u.emailVerified){ $("verifyMsg").textContent=`${u.email} 로 보낸 인증메일의 링크를 누른 뒤 [인증 완료했어요]를 눌러 주세요.\n메일이 안 보이면 스팸함을 확인하세요. (보낸 사람: noreply@kmgsoft-server.firebaseapp.com)`; show("verifyCard"); return; }
+  $("who").textContent = u.email + " 로그인됨"; show("mainCard"); loadList(); });
+$("verifyDone").onclick = async ()=>{ await auth.currentUser.reload(); if(auth.currentUser.emailVerified){ $("who").textContent=auth.currentUser.email+" 로그인됨"; show("mainCard"); loadList(); } else alert("아직 인증되지 않았습니다. 메일의 링크를 먼저 눌러 주세요"); };
+let lastSend=0; $("verifyResend").onclick = async ()=>{ const left=60-Math.floor((Date.now()-lastSend)/1000); if(left>0){ alert(left+"초 뒤에 다시 보낼 수 있습니다"); return; } try{ await auth.currentUser.sendEmailVerification(); lastSend=Date.now(); alert("인증메일을 다시 보냈습니다 (스팸함도 확인)"); }catch(e){ alert("발송 실패: "+emsg(e)); } };
+
+// 내가 올린 공유자료 목록
+async function loadList(){ const L=$("list"); L.innerHTML='<div class="card">불러오는 중...</div>';
+  try{ const q=await db.collection("projects").where("ownerUid","==",auth.currentUser.uid).get(); const ps=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    L.innerHTML=""; if(!ps.length) L.innerHTML='<div class="card">아직 올린 공유자료가 없습니다. [+ 새 공유자료]로 만드세요.</div>'; ps.forEach(p=>L.appendChild(card(p))); }
+  catch(e){ L.innerHTML='<div class="card err">'+emsg(e)+'</div>'; } }
+// 새 공유자료
+$("newBtn").onclick = async ()=>{ const raw=prompt("새 공유자료 이름 (예: 전주 덕진구 2026 일제조사)"); if(raw===null) return; const nm=raw.trim();
+  try{ const r=await getRtdb(); const now=Date.now(); const ref=db.collection("projects").doc();
+    await ref.set({name:nm||"공유자료",ownerUid:auth.currentUser.uid,ownerEmail:me(),memberEmails:[],createdAt:now,updatedAt:now});
+    try{ await r.ref("projOwner/"+ref.id).set(auth.currentUser.uid); }catch(e){ await ref.delete().catch(()=>{}); throw e; }
+    loadList(); }catch(e){ alert("만들기 실패: "+emsg(e)); } };
+
+// 공유자료 카드 1개
+function card(p){ const c=document.createElement("div"); c.className="card";
+  const info=`CSV: ${p.csv?`${p.csv.name} (${mb(p.csv.size)}, ${dt(p.csv.at)})`:"아직 없음"}\n공간데이터: ${p.sp?`${p.sp.name} (${mb(p.sp.size)}, ${dt(p.sp.at)})${p.sp.layers?" · "+p.sp.layers.join("·"):""}`:"아직 없음"}\n공유 아이디 ${(p.memberEmails||[]).length}명`;
+  c.innerHTML=`<div class="row"><b></b><span class="meta" data-k="cnt"></span></div><div class="meta"></div>
+   <button class="b1" data-a="csv">${p.csv?"CSV 바꾸기":"CSV 올리기"}</button><button class="b3" data-a="sp">${p.sp?"공간데이터 바꾸기":"공간데이터 올리기"}</button><button class="b4" data-a="mem">공유 아이디</button><button class="b5" data-a="ren">이름</button><button class="b6" data-a="del">삭제</button>
+   <div class="bar"><div></div></div><div class="msg"></div>
+   <div class="hidden" data-k="memBox"><label>공유 아이디 (한 줄에 이메일 하나)</label><textarea></textarea><button class="b4" data-a="memSave">저장</button><button class="b5" data-a="memCancel">취소</button></div>
+   <input type="file" accept=".csv,text/csv" class="hidden" data-k="fcsv"><input type="file" accept=".zip,application/zip" multiple class="hidden" data-k="fsp">`;
+  c.querySelector("b").textContent=p.name; c.querySelectorAll(".meta")[1].textContent=info;
+  const msg=c.querySelector(".msg"), bar=c.querySelector(".bar"), fill=bar.firstElementChild, btns=[...c.querySelectorAll("button")];
+  const busy=(on,t)=>{ btns.forEach(b=>b.disabled=on); bar.style.display=on?"block":"none"; if(t!==undefined){ msg.textContent=t; msg.className="msg"; } };
+  const prog=(k,n,t)=>{ fill.style.width=Math.round(k*100/n)+"%"; msg.textContent=`${t} ${k}/${n}`; };
+  const fail=t=>{ busy(false); msg.textContent=t; msg.className="msg err"; };
+  // 점검 공유 건수 (진행현황)
+  getRtdb().then(r=>r.ref("rows/"+p.id).once("value")).then(s=>{ c.querySelector('[data-k="cnt"]').textContent="점검 공유 "+s.numChildren()+"건"; }).catch(()=>{});
+  const fcsv=c.querySelector('[data-k="fcsv"]'), fsp=c.querySelector('[data-k="fsp"]'), memBox=c.querySelector('[data-k="memBox"]');
+  c.querySelector('[data-a="csv"]').onclick=()=>fcsv.click();
+  c.querySelector('[data-a="sp"]').onclick=()=>fsp.click();
+  fcsv.onchange=async()=>{ const f=fcsv.files[0]; fcsv.value=""; if(!f) return; busy(true,"CSV 확인 중...");
+    try{ const buf=await f.arrayBuffer(); const head=new TextDecoder("utf-8").decode(buf.slice(0,4000)).split(/\r?\n/)[0]||""; if(head.split(",").length<12) throw new Error("시설물 CSV 형식이 아닙니다 (열 개수 부족)");
+      await upload(p,"csv",buf,f.name,{},(k,n)=>prog(k,n,"CSV 올리는 중...")); busy(false); msg.textContent="CSV를 올렸습니다."; msg.className="msg ok"; setTimeout(loadList,800); }catch(e){ fail("올리기 실패: "+emsg(e)+"\n기존 자료는 그대로입니다."); } };
+  fsp.onchange=async()=>{ const fs=[...fsp.files]; fsp.value=""; if(!fs.length) return; busy(true,"공간데이터 고르는 중...");
+    try{ const o=await slim(fs,t=>{ msg.textContent=t; }); await upload(p,"sp",o.buf,fs.length>1?`공간데이터 ${fs.length}개 묶음.zip`:"공간데이터.zip",{layers:o.layers,srcCount:fs.length},(k,n)=>prog(k,n,`공간데이터 올리는 중 (${mb(o.buf.byteLength)})...`));
+      busy(false); msg.textContent=`공간데이터를 올렸습니다 (${mb(o.buf.byteLength)})\n담긴 레이어: ${o.layers.join("·")}`; msg.className="msg ok"; setTimeout(loadList,1500); }catch(e){ fail("올리기 실패: "+emsg(e)+"\n기존 자료는 그대로입니다."); } };
+  c.querySelector('[data-a="mem"]').onclick=()=>{ memBox.classList.remove("hidden"); memBox.querySelector("textarea").value=(p.memberEmails||[]).join("\n"); };
+  c.querySelector('[data-a="memCancel"]').onclick=()=>memBox.classList.add("hidden");
+  c.querySelector('[data-a="memSave"]').onclick=async()=>{ const raw=memBox.querySelector("textarea").value.split(/[\n,; ]+/).map(s=>s.trim().toLowerCase()).filter(Boolean);
+    const re=/^[^\s@]+@[^\s@]+\.[^\s@]+$/; const bad=raw.filter(x=>!re.test(x)); const list=[...new Set(raw.filter(x=>re.test(x)&&x!==me()))];
+    if(bad.length) alert("이메일 형식이 아닌 것은 빼고 저장합니다:\n"+bad.join("\n")); if(list.length>200){ alert("공유 아이디는 200개까지"); return; }
+    busy(true,"저장 중..."); try{ const r=await getRtdb(); const m={}; list.forEach(x=>m[ekey(x)]=true); await r.ref("projMembers/"+p.id).set(m);
+      await db.collection("projects").doc(p.id).update({memberEmails:list,updatedAt:Date.now()}); busy(false); loadList(); }catch(e){ fail("저장 실패: "+emsg(e)); } };
+  c.querySelector('[data-a="ren"]').onclick=async()=>{ const nm=prompt("공유자료 이름",p.name); if(nm===null) return; try{ await db.collection("projects").doc(p.id).update({name:nm.trim()||"공유자료",updatedAt:Date.now()}); loadList(); }catch(e){ alert("실패: "+emsg(e)); } };
+  c.querySelector('[data-a="del"]').onclick=async()=>{ if(!confirm(`'${p.name}'을(를) 서버에서 삭제합니다.\n올린 CSV·공간데이터·점검내용 공유 기록이 모두 지워지고 되돌릴 수 없습니다.`)) return; if(!confirm("정말 삭제할까요? (마지막 확인)")) return;
+    busy(true,"삭제 중..."); try{ const col=db.collection("projects").doc(p.id).collection("chunks");
+      for(const [k,m] of [["csv",p.csv],["sp",p.sp]]) if(m) for(let i=0;i<m.chunks;i++) await col.doc(`${k}_${m.ver}_${i}`).delete().catch(()=>{});
+      try{ const r=await getRtdb(); await r.ref("rows/"+p.id).remove().catch(()=>{}); await r.ref("projMembers/"+p.id).remove().catch(()=>{}); await r.ref("projOwner/"+p.id).remove().catch(()=>{}); }catch(e){}
+      await db.collection("projects").doc(p.id).delete(); loadList(); }catch(e){ fail("삭제 실패: "+emsg(e)); } };
+  return c; }
+
+// 파일 올리기 (앱과 같은 방식): 새 버전 조각 전부 → 정보 교체 → 옛 조각 삭제. 중간 실패면 올리던 조각만 지우고 옛 버전 유지
+async function upload(p,kind,buf,name,extra,onProg){ if(!buf.byteLength) throw new Error("빈 파일"); if(buf.byteLength>900*1048576) throw new Error("파일이 너무 큽니다 (900MB 초과)");
+  const pref=db.collection("projects").doc(p.id); const old=(await pref.get()).get(kind); const ver=Date.now(); const n=Math.ceil(buf.byteLength/CHUNK); const col=pref.collection("chunks"); const hash=await sha(buf);
+  try{ for(let k=0;k<n;k++){ const part=new Uint8Array(buf,k*CHUNK,Math.min(CHUNK,buf.byteLength-k*CHUNK)); await col.doc(`${kind}_${ver}_${k}`).set({d:firebase.firestore.Blob.fromUint8Array(part)}); onProg(k+1,n); } }
+  catch(e){ for(let k=0;k<n;k++) await col.doc(`${kind}_${ver}_${k}`).delete().catch(()=>{}); throw e; }
+  const meta=Object.assign({ver,name,size:buf.byteLength,chunks:n,hash,at:ver},extra); const upd={updatedAt:ver}; upd[kind]=meta; await pref.update(upd);
+  if(old&&old.ver) for(let k=0;k<old.chunks;k++) await col.doc(`${kind}_${old.ver}_${k}`).delete().catch(()=>{}); }
+
+// 앱이 쓰는 공간데이터 레이어 (앱 SpatialLayer와 같은 이름 규칙)
+const LAYERS=[["건물",["건물등","건물"],["_BD_EXTR","KADB_BDNO_GRNT_TRGT_BD"]],["건물군",["건물군"],["_EQB_EXTR","KADB_BDNO_GRNT_TRGT_EQB"]],["건물번호판",["건물번호판"],["KAFF_BNP"]],
+ ["도로명판",["도로명판","일반도로명판","이면도로명판","예고용도로명판","명예도로명판","벽면부착형도로명판"],["KAFF_RDNP","KAFF_FSRD_RDNP","KAFF_FPRNT_RDNP","KAFF_HNRD_NMPL"]],["기초번호판",["기초번호판"],["KAFF_BSNP"]],["사물주소판",["사물주소판"],["KAFF_AOTP"]],["주소정보안내판",["주소정보안내판"],["KAFF_AIGD"]],
+ ["기초구간",["기초구간"],["KARR_BSIS_SCTN"]],["도로구간",["도로구간"],["KARR_ROAD_SCTN"]],["실폭도로",["실폭도로"],["KARR_RWD_MNG"]],
+ ["명예도로구간",["명예도로구간"],["KARR_HNRD_SCTN"],1],["교차로",["교차로"],["KARR_CRSRD"],1],["단지내도로",["단지내도로"],["KADB_CPRD"],1],["출입구",["주출입구","보조출입구","동출입구","주차장출입구"],["KADB_ENTRC"],1],["연결선",["연결선"],["KADB_CNLN"],1],["도로시설물",["도로시설물"],["KAFF_RDFC"],1],["통리경계",["통리경계"],["KARA_TLI_BNDRY"],1],["기초구역",["기초구역"],[],1],["시군구경계",["시군구경계"],["KARA_SGG_BNDRY"],1],["법정읍면동",["법정읍면동"],["KARA_SEMD_BNDRY"],1],["법정리",["법정리"],["KARA_STLI_BNDRY"],1],["행정동",["지적기반행정동","지형기반행정동"],["KARA_LND_DONG","KARA_TPGRPH_DONG"],1],["연속지적",["지형기반연속지적","연속지적"],["KAPQ_CCM"],1]];
+const KOR=LAYERS.flatMap(l=>l[1].map(a=>[a.replace(/\s/g,""),l])).sort((a,b)=>b[0].length-a[0].length), ENG=LAYERS.flatMap(l=>l[2].map(a=>[a.toUpperCase(),l])).sort((a,b)=>b[0].length-a[0].length);
+// 압축 안 파일 이름 → 레이어 (긴 이름부터 비교, 못 찾으면 null)
+function match(name){ const n=name.split("/").pop().replace(/\s/g,""); for(const [a,l] of KOR) if(n.includes(a)) return l; const u=n.toUpperCase(); for(const [a,l] of ENG) if(u.includes(a)) return l; return null; }
+// 고른 통파일들 → 앱이 쓰는 레이어만 담은 zip (이름 못 알아본 압축은 앱이 내용으로 판별하도록 같이 담음)
+async function slim(files,onMsg){ const out=new JSZip(); const layers=new Set(); let added=0;
+  for(let i=0;i<files.length;i++){ onMsg(`공간데이터 고르는 중... (${i+1}/${files.length})`); let z; try{ z=await JSZip.loadAsync(files[i]); }catch(e){ throw new Error(`${i+1}번째 파일이 압축(zip)이 아니거나 깨졌습니다`); }
+    for(const e of Object.values(z.files)){ if(e.dir) continue; const l=match(e.name); if(l&&l[3]) continue; if(!l&&!/\.zip$/i.test(e.name)) continue; out.file(`${i+1}_`+e.name.split("/").pop(), await e.async("uint8array")); if(l) layers.add(l[0]); added++; } }
+  if(!added) throw new Error("고른 파일에 앱이 쓰는 공간데이터(건물·기초구간·도로구간 등)가 없습니다");
+  onMsg("공간데이터 묶는 중..."); const u8=await out.generateAsync({type:"uint8array",compression:"DEFLATE",compressionOptions:{level:1}});
+  return {buf:u8.buffer.slice(u8.byteOffset,u8.byteOffset+u8.byteLength),layers:[...layers]}; }
+</script>
+</body>
+</html>
