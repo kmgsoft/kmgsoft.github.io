@@ -141,7 +141,7 @@ function card(p){ const c=document.createElement("div"); c.className="card";
   c.querySelector('[data-a="del"]').onclick=async()=>{ if(!confirm(`'${p.name}'을(를) 서버에서 삭제합니다.\n올린 CSV·공간데이터·점검내용 공유 기록이 모두 지워지고 되돌릴 수 없습니다.`)) return; if(!confirm("정말 삭제할까요? (마지막 확인)")) return;
     busy(true,"삭제 중..."); try{ const col=db.collection("projects").doc(p.id).collection("chunks");
       for(const [k,m] of [["csv",p.csv],["sp",p.sp]]) if(m) for(let i=0;i<m.chunks;i++) await col.doc(`${k}_${m.ver}_${i}`).delete().catch(()=>{});
-      try{ const r=await getRtdb(); await r.ref("rows/"+p.id).remove().catch(()=>{}); await r.ref("projMembers/"+p.id).remove().catch(()=>{}); await r.ref("projOwner/"+p.id).remove().catch(()=>{}); }catch(e){}
+      try{ const r=await getRtdb(); for(const n of ["rows","newPoints","newNumBase","newNumCounter"]) await r.ref(n+"/"+p.id).remove().catch(()=>{}); await r.ref("projMembers/"+p.id).remove().catch(()=>{}); await r.ref("projOwner/"+p.id).remove().catch(()=>{}); }catch(e){}
       await db.collection("projects").doc(p.id).delete(); loadList(); }catch(e){ fail("삭제 실패: "+emsg(e)); } };
   return c; }
 
