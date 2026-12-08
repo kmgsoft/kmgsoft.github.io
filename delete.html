@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>회원 탈퇴 (계정 삭제) · 케이엠지소프트</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#f4f6f8;color:#1f2933;line-height:1.45}
+.wrap{max-width:720px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:24px;margin:8px 0 4px}
+.sub{color:#616e7c;font-size:14px;margin:0 0 20px}
+.card{background:#fff;border:1px solid #e2e6ea;border-radius:14px;padding:18px;margin:0 0 14px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+label{display:block;font-size:13px;color:#52606d;margin:10px 0 4px}
+input[type=email],input[type=password],input[type=text],textarea{width:100%;padding:11px 12px;border:1px solid #cbd2d9;border-radius:10px;font-size:15px;font-family:inherit}
+textarea{min-height:120px}
+button{border:0;border-radius:10px;padding:11px 16px;font-size:15px;font-weight:700;cursor:pointer;margin:6px 6px 0 0}
+button:disabled{opacity:.5;cursor:default}
+.b1{background:#1565c0;color:#fff}.b2{background:#2e7d32;color:#fff}.b3{background:#00838f;color:#fff}.b4{background:#6a1b9a;color:#fff}.b5{background:#757575;color:#fff}.b6{background:#c62828;color:#fff}
+.msg{font-size:14px;margin-top:10px;white-space:pre-line}
+.err{color:#c62828}.ok{color:#2e7d32}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.meta{font-size:13px;color:#52606d;white-space:pre-line;margin:6px 0}
+.bar{height:8px;background:#e4e7eb;border-radius:4px;overflow:hidden;margin-top:8px;display:none}.bar>div{height:100%;width:0;background:#1565c0;transition:width .2s}
+.hidden{display:none}
+a.back{color:#1565c0;text-decoration:none;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← 처음으로</a>
+  <h1>회원 탈퇴 (계정 삭제)</h1>
+  <p class="sub">시설물관리 앱(케이엠지소프트) 계정을 삭제합니다. 앱이 없어도 여기서 탈퇴할 수 있습니다. 앱에서는 [로그인중] 버튼 → 내 계정 → [회원 탈퇴]로도 할 수 있습니다.</p>
+  <div class="card">
+    <b>바로 삭제되는 것 (복구 불가)</b>
+    <div class="meta">· 로그인 계정 (아이디·비밀번호)
+· 회원정보 (이름·연락처·회사·사업자정보·약관동의 등)
+· 내 초대코드
+· 내가 올린 공유자료 전부 (공유받은 사람도 더 이상 못 씀)</div>
+    <b>남는 것</b>
+    <div class="meta">· 무료체험을 쓴 기기 식별값 (체험 반복 방지 목적, 개인정보처리방침 4항)
+· 폰에 찍어 둔 사진·CSV (폰에서 직접 지우거나 앱을 삭제하세요)
+· 결제 기록이 있다면 전자상거래법에 따른 보관기간 동안 보관</div>
+  </div>
+  <div id="loginCard" class="card">
+    <label>아이디(이메일)</label><input id="em" type="email" autocomplete="username">
+    <label>비밀번호</label><input id="pw" type="password" autocomplete="current-password">
+    <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input id="agree" type="checkbox"> 위 내용을 확인했고, 계정을 삭제합니다</label>
+    <button class="b6" id="delBtn">계정 삭제</button>
+    <div id="msg" class="msg"></div>
+  </div>
+  <div class="card meta">비밀번호를 잊었거나 직접 삭제가 안 되면 개인정보처리방침의 개인정보 보호책임자 이메일로 요청하세요. <a href="privacy.html">개인정보처리방침</a></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const FB = { apiKey: "AIzaSyAZs4r6dXDTVto7j8dNJ63MX_o19tel5FI", authDomain: "kmgsoft-server.firebaseapp.com", projectId: "kmgsoft-server", messagingSenderId: "657963769025" };
+firebase.initializeApp(FB);
+const auth = firebase.auth(), db = firebase.firestore();
+const $ = id => document.getElementById(id);
+// 진행·결과 표시
+function say(t,cls){ const m=$("msg"); m.className="msg "+(cls||""); m.textContent=t; }
+// 오류 → 한글 안내
+function emsg(e){ const c=e&&e.code||""; if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found"||c==="auth/invalid-login-credentials"||c==="auth/invalid-email") return "아이디 또는 비밀번호가 틀렸습니다"; if(c==="auth/too-many-requests") return "시도가 너무 많습니다. 잠시 후 다시 해주세요"; if(c==="auth/network-request-failed") return "인터넷 연결을 확인하세요"; if(c.includes("permission-denied")) return "서버 권한 없음 (잠시 후 다시 하거나 이메일로 요청하세요)"; return (e&&e.message)||String(e); }
+// 실시간DB (공유 점검내용) — 주소 없으면 null
+async function rtdb(){ try{ const s=await db.collection("config").doc("public").get(); const url=(s.exists&&s.get("rtdbUrl")||"").trim(); return url? firebase.app().database(url) : null; }catch(e){ return null; } }
+// 공유자료 1개 통째 삭제 (조각 → 실시간 기록 → 문서), 앱 ShareRepo.delete 와 같은 순서
+async function delProj(doc,r){ const p=doc.data(), col=doc.ref.collection("chunks");
+  for(const k of ["csv","sp"]){ const m=p[k]; if(m&&m.chunks) for(let i=0;i<m.chunks;i++) await col.doc(`${k}_${m.ver}_${i}`).delete().catch(()=>{}); }
+  if(r){ for(const n of ["rows","newPoints","newNumBase","newNumCounter","projMembers","projOwner"]) await r.ref(n+"/"+doc.id).remove().catch(()=>{}); }
+  await doc.ref.delete(); }
+// 계정 삭제: 로그인(=본인 확인) → 공유자료 → 초대코드·회원문서 → 로그인 계정
+$("delBtn").onclick = async () => {
+  const em=$("em").value.trim(), pw=$("pw").value;
+  if(!em||!pw) return say("아이디와 비밀번호를 입력하세요","err");
+  if(!$("agree").checked) return say("확인 체크를 해주세요","err");
+  if(!confirm("정말 계정을 삭제하시겠습니까?\n삭제된 계정과 자료는 복구할 수 없습니다.")) return;
+  $("delBtn").disabled=true;
+  try{
+    say("로그인 확인 중...");
+    const u=(await auth.signInWithEmailAndPassword(em,pw)).user, uid=u.uid;
+    say("공유자료 삭제 중...");
+    const mine=await db.collection("projects").where("ownerUid","==",uid).get(), r=mine.empty? null : await rtdb();
+    let i=0; for(const d of mine.docs){ i++; say(`공유자료 삭제 중... (${i}/${mine.size})`); await delProj(d,r); }
+    say("회원정보 삭제 중...");
+    let code=null; try{ const s=await db.collection("users").doc(uid).get(); code=s.exists? s.get("myInviteCode") : null; }catch(e){}
+    if(code) await db.collection("inviteCodes").doc(code).delete().catch(()=>{});
+    await db.collection("users").doc(uid).delete().catch(()=>{});
+    say("계정 삭제 중...");
+    await u.delete();
+    $("pw").value=""; $("agree").checked=false;
+    say("계정 삭제가 완료되었습니다. 이용해 주셔서 감사합니다.","ok");
+  }catch(e){ say("삭제 실패: "+emsg(e),"err"); try{ await auth.signOut(); }catch(x){} }
+  finally{ $("delBtn").disabled=false; }
+};
+</script>
+</body>
+</html>
