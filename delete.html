@@ -39,6 +39,7 @@ a.back{color:#1565c0;text-decoration:none;font-size:14px}
 · 내가 올린 공유자료 전부 (공유받은 사람도 더 이상 못 씀)</div>
     <b>남는 것</b>
     <div class="meta">· 무료체험을 쓴 기기 식별값 (체험 반복 방지 목적, 개인정보처리방침 4항)
+· 휴대폰번호 확인값 (원래 번호로 되돌릴 수 없는 암호값, 재가입 시 첫 가입 혜택 반복 방지 목적, 탈퇴일로부터 3년 뒤 자동 삭제)
 · 폰에 찍어 둔 사진·CSV (폰에서 직접 지우거나 앱을 삭제하세요)
 · 결제 기록이 있다면 전자상거래법에 따른 보관기간 동안 보관</div>
   </div>
@@ -87,6 +88,7 @@ $("delBtn").onclick = async () => {
     say("회원정보 삭제 중...");
     let code=null; try{ const s=await db.collection("users").doc(uid).get(); code=s.exists? s.get("myInviteCode") : null; }catch(e){}
     if(code) await db.collection("inviteCodes").doc(code).delete().catch(()=>{});
+    if(u.phoneNumber){ try{ const h=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("kmgsoft-wd-v1|"+u.phoneNumber)))).map(b=>b.toString(16).padStart(2,"0")).join(""); const now=Date.now(); await db.collection("withdrawn").doc(h).set({at:now, expireAt:firebase.firestore.Timestamp.fromMillis(now+3*365*24*3600*1000)}); }catch(e){} } // 재가입 첫 가입 혜택 반복 방지: 휴대폰번호 확인값(복원 불가)만 3년 보관 (앱과 같은 방식)
     await db.collection("users").doc(uid).delete().catch(()=>{});
     say("계정 삭제 중...");
     await u.delete();
