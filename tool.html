@@ -1069,12 +1069,17 @@ button{ margin-top:1px; margin-bottom:1px; }
 
     <details id="modeRequestSpatial" class="mode-block">
     <summary class="mode-summary">② 승인(신청) 공간데이터로 매칭 — 주소기반산업지원서비스에서 승인받아 받은 자료 (건물번호판·사물주소판 일부는 위치 부정확할 수 있음)</summary>
-    <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 공간데이터(통파일)로 매칭합니다. 건물번호판은 설치현황의 출입구관리번호로 신청 데이터 주출입구와 매칭(약 99%), 도로명판·기초번호판·안내판은 일괄변경 엑셀로 매칭(정확), 사물주소판은 사물주소 조회 엑셀로 매칭합니다. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 위치만 찍고 이름 끝에 <b>__위치불명확</b> 표시를 붙입니다.</div>
+    <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 공간데이터(통파일)로 <b>건물번호판·사물주소판</b>을 매칭합니다(이 둘만 일괄변경에 좌표가 없음). 건물번호판은 설치현황의 출입구관리번호로 신청 주출입구와 매칭(약 99%), 사물주소판은 사물주소 조회 엑셀의 좌표로 매칭. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 위치만 찍고, 이름·점검내용 끝에 <b>__위치불명확</b> 또는 <b>__위치불명확카이스검색추천</b> 표시를 붙입니다(후자는 앱에서 카이스 검색 안내). 도로명판·기초번호판·안내판은 일괄변경에 좌표가 있으니 위 ① 섹션의 '일괄변경 매칭'을 쓰세요.</div>
     <div class="req-row"><b>1단계.</b> 신청 공간데이터 통파일(zip) 올리기: <input type="file" id="reqSpatialZip" accept=".zip"> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
     <div class="req-detail" id="reqSpatialDetail"></div>
     <div class="req-row"><b>2단계.</b> 시설물 설치현황 엑셀 올리고 매칭 <span style="color:#888;">(1단계 먼저)</span></div>
     <div class="req-row" style="padding-left:14px;">· 건물번호판 설치현황: <input type="file" id="reqBuildingExcel" accept=".xlsx,.xls"> <span id="reqBuildingStatus"></span></div>
     <div class="req-detail" id="reqBuildingDetail"></div>
+    <div class="req-row" style="padding-left:14px;">· 사물주소판 설치현황: <input type="file" id="reqObjExcel" accept=".xlsx,.xls"> <span id="reqObjStatus"></span></div>
+    <div class="req-row" style="padding-left:14px;">· 사물주소 조회 엑셀(좌표): <input type="file" id="reqObjQuery" accept=".xlsx,.xls"> <span id="reqObjQStatus"></span></div>
+    <div class="req-detail" id="reqObjDetail"></div>
+    <div class="req-row" style="margin-top:8px;"><b>3단계.</b> <button id="reqDownloadBtn" type="button" disabled>통합 CSV 다운로드 (앱 전용)</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
+    <div class="req-row" style="color:#888;font-size:12.5px;">※ 도로명판·기초번호판·안내판은 일괄변경 엑셀에 좌표가 들어있어, 위 ① 섹션의 해당 '일괄변경 매칭'으로 받으면 됩니다. 이 ②번은 일괄변경에 좌표가 없는 <b>건물번호판·사물주소판</b> 전용입니다.</div>
     </details>
 
     <!-- 데이터가 표시될 HTML 테이블 -->
@@ -13907,6 +13912,28 @@ function reqParseShp(buf){
 }
 // 좌표점 배열의 중점
 function reqCentroid(pts){ if(!pts||!pts.length)return null; var sx=0,sy=0; for(var i=0;i<pts.length;i++){sx+=pts[i][0];sy+=pts[i][1];} return [sx/pts.length, sy/pts.length]; }
+// 폴리곤 SHP를 링(파트)별로 읽기 — 각 레코드 = 링 배열 (읍면동 경계용)
+function reqParseShpPoly(buf){
+    var dv=new DataView(buf), off=100, len=buf.byteLength, out=[];
+    while(off+8<=len){ var clen=dv.getInt32(off+4,false)*2, t=dv.getInt32(off+8,true), rings=[];
+        if(t===5||t===15||t===25){ var np=dv.getInt32(off+8+36,true), npt=dv.getInt32(off+8+40,true), pIdx=off+8+44, ptBase=pIdx+np*4, parts=[]; for(var i=0;i<np;i++)parts.push(dv.getInt32(pIdx+i*4,true)); for(var pr=0;pr<np;pr++){ var s=parts[pr], e=(pr+1<np?parts[pr+1]:npt), ring=[]; for(var k=s;k<e;k++)ring.push([dv.getFloat64(ptBase+k*16,true),dv.getFloat64(ptBase+k*16+8,true)]); rings.push(ring); } }
+        out.push(rings); off+=8+clen;
+    }
+    return out;
+}
+// 링들의 경계상자 [x0,y0,x1,y1]
+function reqBbox(rings){ var x0=1e18,y0=1e18,x1=-1e18,y1=-1e18; for(var r=0;r<rings.length;r++){ for(var p=0;p<rings[r].length;p++){ var q=rings[r][p]; if(q[0]<x0)x0=q[0]; if(q[0]>x1)x1=q[0]; if(q[1]<y0)y0=q[1]; if(q[1]>y1)y1=q[1]; } } return [x0,y0,x1,y1]; }
+// 점이 링들 안에 있는지 (짝홀 규칙, 모든 링 누적)
+function reqInRings(x,y,rings){ var c=false; for(var r=0;r<rings.length;r++){ var R=rings[r]; for(var i=0,j=R.length-1;i<R.length;j=i++){ var xi=R[i][0],yi=R[i][1],xj=R[j][0],yj=R[j][1]; if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c; } } return c; }
+// 5179 좌표의 읍면동 이름 (reqMaps.emd 사용, bbox 선필터)
+function reqEmdName(p5179){ if(!p5179||!reqMaps||!reqMaps.emd)return ''; var x=p5179[0],y=p5179[1],E=reqMaps.emd; for(var i=0;i<E.length;i++){ var e=E[i]; if(x<e.bb[0]||x>e.bb[2]||y<e.bb[1]||y>e.bb[3])continue; if(reqInRings(x,y,e.rings))return e.nm; } return ''; }
+// 도로명+본번 → 기초구간 추정 5179좌표 (본번 짝홀로 가까운 구간 중점). 실패 null
+function reqEstimateSection(road, main){ if(!reqMaps)return null; var mans=reqMaps.road2man.get(String(road||'').trim()); if(!mans)return null; var t=parseInt(main,10); if(!Number.isFinite(t))return null; var par=t%2, best=null, bd=1e18; mans.forEach(function(m){ var segs=reqMaps.man2intr.get(m); if(!segs)return; for(var s=0;s<segs.length;s++){ var v=par?segs[s].odd:segs[s].eve; if(!Number.isFinite(v))continue; var d=Math.abs(v-t); if(d<bd){bd=d;best=segs[s].c;} } }); return best; }
+// 5179 → [위도,경도]
+function reqToWgs(p){ var g=proj4('EPSG:5179','EPSG:4326',p); return [Number(g[1].toFixed(6)), Number(g[0].toFixed(6))]; }
+// VWorld 지오코딩 (JSONP). 도로명주소 → [위도,경도] 또는 null. 실패분에만 사용
+var REQ_VWORLD_KEY='865B1B88-AF2E-393E-B444-ECB2C1433E52';
+function reqGeocode(address){ return new Promise(function(resolve){ var addr=String(address||'').trim(); if(!addr){resolve(null);return;} var cb='reqGc'+(Date.now())+Math.floor(Math.random()*100000); var done=false; var s=document.createElement('script'); var timer=setTimeout(function(){ if(done)return; done=true; try{delete window[cb];}catch(e){window[cb]=undefined;} if(s.parentNode)s.parentNode.removeChild(s); resolve(null); },8000); window[cb]=function(resp){ if(done)return; done=true; clearTimeout(timer); try{delete window[cb];}catch(e){window[cb]=undefined;} if(s.parentNode)s.parentNode.removeChild(s); try{ if(resp&&resp.response&&resp.response.status==='OK'&&resp.response.result&&resp.response.result.point){ var pt=resp.response.result.point; resolve([Number(parseFloat(pt.y).toFixed(6)),Number(parseFloat(pt.x).toFixed(6))]); return; } }catch(e){} resolve(null); }; s.onerror=function(){ if(done)return; done=true; clearTimeout(timer); try{delete window[cb];}catch(e){window[cb]=undefined;} if(s.parentNode)s.parentNode.removeChild(s); resolve(null); }; s.src='https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&crs=EPSG:4326&type=ROAD&format=json&key='+REQ_VWORLD_KEY+'&callback='+cb+'&address='+encodeURIComponent(addr); document.head.appendChild(s); }); }
 // JSZip 안에서 파일명이 name으로 끝나는 엔트리 찾기(대소문자 무시)
 function reqFindEntry(zip, name){ var lc=name.toLowerCase(), hit=null; zip.forEach(function(path,file){ if(!file.dir && path.toLowerCase().indexOf(lc)>=0 && path.toLowerCase().lastIndexOf(lc)===path.toLowerCase().length-lc.length) hit=file; }); return hit; }
 // 한 레이어(shp+dbf) 읽어 {rows, geoms} 반환
@@ -13927,7 +13954,9 @@ async function reqBuildMaps(file){
     var road2man=new Map(), man2intr=new Map();
     if(manL){ for(var m=0;m<manL.rows.length;m++){ var mr=manL.rows[m]; if(!mr.RN||!mr.RDS_MAN_NO)continue; if(!road2man.has(mr.RN))road2man.set(mr.RN,new Set()); road2man.get(mr.RN).add(mr.RDS_MAN_NO); } }
     if(intL){ for(var k=0;k<intL.rows.length;k++){ var ir=intL.rows[k], ig=intL.geoms[k]; if(!ig)continue; var c=reqCentroid(ig); if(!c)continue; if(!man2intr.has(ir.RDS_MAN_NO))man2intr.set(ir.RDS_MAN_NO,[]); man2intr.get(ir.RDS_MAN_NO).push({odd:parseInt(ir.ODD_BSI_MN,10),eve:parseInt(ir.EVE_BSI_MN,10),c:c}); } }
-    return { entrc:entrc, road2man:road2man, man2intr:man2intr, sig:sig, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0) };
+    var emd=[]; var es=reqFindEntry(zip,'TL_SCCO_EMD.shp'), ed=reqFindEntry(zip,'TL_SCCO_EMD.dbf');
+    if(es&&ed){ var erows=reqParseDbf(await ed.async('arraybuffer')), epoly=reqParseShpPoly(await es.async('arraybuffer')); for(var q=0;q<epoly.length;q++){ if(!epoly[q]||!epoly[q].length)continue; emd.push({nm:(erows[q]&&erows[q].EMD_KOR_NM)||'', rings:epoly[q], bb:reqBbox(epoly[q])}); } }
+    return { entrc:entrc, road2man:road2man, man2intr:man2intr, emd:emd, sig:sig, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0), emdN:emd.length };
 }
 // 신청 zip 업로드 핸들러
 (function(){
@@ -13939,7 +13968,7 @@ async function reqBuildMaps(file){
         try{
             reqMaps=await reqBuildMaps(file);
             st.textContent='읽기 완료 ✓';
-            det.textContent='지역코드 '+(reqMaps.sig||'?')+' · 주출입구 '+reqMaps.entN.toLocaleString()+'개 · 기초구간 '+reqMaps.intN.toLocaleString()+'개(도로 '+reqMaps.roadN.toLocaleString()+'개)';
+            det.textContent='지역코드 '+(reqMaps.sig||'?')+' · 주출입구 '+reqMaps.entN.toLocaleString()+'개 · 기초구간 '+reqMaps.intN.toLocaleString()+'개(도로 '+reqMaps.roadN.toLocaleString()+'개) · 읍면동 '+reqMaps.emdN+'개';
         }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
     });
 })();
@@ -13963,25 +13992,60 @@ function reqCombineHeader(aoa, hr){
 function reqEntranceKey(v){
     var s=String(v||'').trim(); if(s.length<14)return null; var sig=s.substring(8,13); if(!/^\d{5}$/.test(sig))return null; var n=parseInt(s.substring(13),10); if(!Number.isFinite(n))return null; return sig+'|'+n;
 }
-// 건물번호판 설치현황 엑셀을 신청 주출입구와 매칭
-async function reqMatchBuilding(file){
+// 위치 플래그 문자열 (앱이 정확히 이 문자열을 문자열매칭함 — 변경금지)
+var REQ_FLAG_UNCLEAR='__위치불명확';           // 지오코딩으로 대략 찍음 (앱 팝업 없음)
+var REQ_FLAG_KAIS='__위치불명확카이스검색추천'; // 기초구간 추정 (앱에서 카이스검색 팝업)
+var REQ_GEOCODE_CAP=400;                        // 지오코딩 상한 (초과분은 바로 기초구간)
+var reqBuildingFinal=null, reqObjectFinal=null; // 최종 18컬럼 결과(다운로드용)
+var T_=function(v){var s=v==null?'':String(v).trim();return s||'없음';};
+var Z_=function(v){var s=v==null?'':String(v).trim();return s||'0';};
+var NUM_=function(v){var s=(v==null?'':String(v)).replace(/,/g,'').trim();var n=Number(s);return s&&isFinite(n)?n:0;};
+// 건물번호판 설치현황 → 신청 주출입구 매칭 + 폴백(지오코딩→기초구간) + 최종 18컬럼 생성
+async function reqMatchBuilding(file, prog){
     if(!reqMaps) throw new Error('먼저 1단계에서 신청 공간데이터(zip)를 올리세요.');
     if(typeof XLSX==='undefined') throw new Error('엑셀 라이브러리(XLSX) 로드 실패');
     var aoa=await reqReadAoa(file), hr=reqFindHeaderRow(aoa,'출입구관리번호');
     if(hr<1) throw new Error('건물번호판 설치현황 엑셀이 아닙니다(출입구관리번호 열 없음).');
     var H=reqCombineHeader(aoa,hr), ix=function(n){return H.indexOf(n);};
-    var ci={serial:ix('건물번호판관리번호'),ent:ix('출입구관리번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('건물본번'),sn:ix('건물부번'),use:ix('건물번호판용도형태코드'),buse:ix('대표건축물용도코드'),w:ix('건물번호판가로값'),h:ix('건물번호판세로값'),dong:ix('행정구역')};
+    var ci={seq:ix('No'),serial:ix('건물번호판관리번호'),ent:ix('출입구관리번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('건물본번'),sn:ix('건물부번'),use:ix('건물번호판용도형태코드'),buse:ix('대표건축물용도코드'),w:ix('건물번호판가로값'),h:ix('건물번호판세로값'),dong:ix('행정구역')};
     if(ci.serial<0) throw new Error('건물번호판관리번호 열을 찾지 못했습니다.');
-    var rows=[], matched=0;
+    // 1차: 출입구관리번호 → 주출입구 좌표
+    var items=[], entN=0;
     for(var i=hr+1;i<aoa.length;i++){
         var r=aoa[i]||[], serial=String(r[ci.serial]||'').trim(); if(!serial)continue;
-        var key=reqEntranceKey(r[ci.ent]), pt=null;
-        if(key){ var p=reqMaps.entrc.get(key); if(p){ try{ var g=proj4('EPSG:5179','EPSG:4326',p); pt=[Number(g[1].toFixed(6)),Number(g[0].toFixed(6))]; }catch(e){ pt=null; } } }
-        if(pt)matched++;
-        rows.push({serial:serial,ent:String(r[ci.ent]||'').trim(),status:String(r[ci.status]||'').trim(),road:String(r[ci.road]||'').trim(),mn:String(r[ci.mn]||'').trim(),sn:String(r[ci.sn]||'').trim(),use:String(r[ci.use]||'').trim(),buse:String(r[ci.buse]||'').trim(),w:String(r[ci.w]||'').trim(),h:String(r[ci.h]||'').trim(),dong:String(r[ci.dong]||'').trim(),point:pt});
+        var o={seq:String(r[ci.seq]||'').trim(),serial:serial,status:String(r[ci.status]||'').trim(),road:String(r[ci.road]||'').trim(),mn:String(r[ci.mn]||'').trim(),sn:String(r[ci.sn]||'').trim(),use:String(r[ci.use]||'').trim(),buse:String(r[ci.buse]||'').trim(),w:String(r[ci.w]||'').trim(),h:String(r[ci.h]||'').trim(),dong:String(r[ci.dong]||'').trim(),p5179:null,flag:''};
+        var key=reqEntranceKey(r[ci.ent]); if(key){ var p=reqMaps.entrc.get(key); if(p){o.p5179=p;entN++;} }
+        items.push(o);
     }
-    reqBuildingRows=rows;
-    return {total:rows.length,matched:matched,unmatched:rows.length-matched};
+    // 미매칭 분리
+    var un=items.filter(function(o){return !o.p5179;});
+    var geoN=0, secN=0, noneN=0, geoSkip=0;
+    // 2차: 지오코딩 (상한 이내일 때만, 실패분에만) → __위치불명확
+    if(un.length<=REQ_GEOCODE_CAP){
+        for(var u=0;u<un.length;u++){ var o=un[u];
+            var addr=(o.dong?o.dong+' ':'')+o.road+' '+o.mn+(o.sn&&o.sn!=='0'?'-'+o.sn:'');
+            if(o.road){ var ll=await reqGeocode(addr); if(ll){ try{ var pb=proj4('EPSG:4326','EPSG:5179',[ll[1],ll[0]]); o.p5179=pb; o.wgs=ll; o.flag=REQ_FLAG_UNCLEAR; geoN++; }catch(e){} } }
+            if(prog&&u%10===0) prog('지오코딩 '+(u+1)+'/'+un.length+'건');
+            await new Promise(function(res){setTimeout(res,120);});
+        }
+    } else { geoSkip=un.length; }
+    // 3차: 남은 미매칭 → 기초구간 추정 → __위치불명확카이스검색추천
+    for(var v=0;v<un.length;v++){ var o2=un[v]; if(o2.p5179 && o2.flag===REQ_FLAG_UNCLEAR)continue; if(o2.p5179)continue;
+        var e=reqEstimateSection(o2.road,o2.mn); if(e){o2.p5179=e;secN++;} else {noneN++;} o2.flag=REQ_FLAG_KAIS;
+    }
+    // 최종 18컬럼 생성
+    var rows=[];
+    for(var w2=0;w2<items.length;w2++){ var it=items[w2];
+        var road=T_(it.road), mn=Z_(it.mn), sn=Z_(it.sn);
+        var roadAddr=road==='없음'?'없음':road+' '+mn+'-'+sn;
+        var nameAddr=roadAddr.replace(/-0$/,''); var use=T_(it.use), st=T_(it.status);
+        var pt=it.wgs?it.wgs:(it.p5179?reqToWgs(it.p5179):[0,0]);
+        var emd=reqEmdName(it.p5179);
+        var name=nameAddr+'__'+use+'__'+st+it.flag;
+        rows.push([rows.length+1,pt[0],pt[1],it.seq,it.serial,name,st,'미점검',roadAddr,use,T_(it.buse),'건물번호판',NUM_(it.w),NUM_(it.h),'없음','없음',emd,'점검전'+it.flag]);
+    }
+    reqBuildingFinal=rows;
+    return {total:items.length,ent:entN,geo:geoN,sec:secN,none:noneN,geoSkip:geoSkip};
 }
 // 건물번호판 업로드 핸들러
 (function(){
@@ -13991,13 +14055,89 @@ async function reqMatchBuilding(file){
         var file=inp.files&&inp.files[0]; if(!file)return;
         st.textContent='매칭 중...'; det.textContent='';
         try{
-            var res=await reqMatchBuilding(file);
+            var res=await reqMatchBuilding(file, function(m){st.textContent=m;});
             st.textContent='매칭 완료 ✓';
-            var rate=res.total?(res.matched/res.total*100).toFixed(1):'0';
-            det.textContent='건물번호판 '+res.total.toLocaleString()+'건 · 주출입구 매칭 '+res.matched.toLocaleString()+'건('+rate+'%) · 미매칭 '+res.unmatched.toLocaleString()+'건(다음 단계에서 지오코딩·기초구간 추정)';
-        }catch(e){ reqBuildingRows=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
+            var msg='건물번호판 '+res.total.toLocaleString()+'건 · 주출입구 '+res.ent.toLocaleString()+'건';
+            if(res.geo)msg+=' · 지오코딩 '+res.geo+'건(__위치불명확)';
+            if(res.sec)msg+=' · 기초구간 '+res.sec+'건(카이스검색추천)';
+            if(res.geoSkip)msg+=' · ⚠미매칭 '+res.geoSkip+'건이 상한('+REQ_GEOCODE_CAP+') 초과라 지오코딩 건너뛰고 기초구간으로 처리';
+            if(res.none)msg+=' · 좌표못찾음 '+res.none+'건(0,0)';
+            det.textContent=msg;
+            if(typeof reqUpdateDownload==='function')reqUpdateDownload();
+        }catch(e){ reqBuildingFinal=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
     });
 })();
+// ===== 사물주소판 매칭 (설치현황 + 사물주소 조회 좌표, 실패분 기초구간) =====
+var reqObjInstallFile=null, reqObjQueryMap=null;
+// 사물주소 조회 엑셀(단일 헤더) → 사물주소일련번호→{x,y} 맵
+async function reqLoadObjQuery(file){
+    var aoa=await reqReadAoa(file); var Q=(aoa[0]||[]).map(function(x){return String(x).trim();}); var qx=function(n){return Q.indexOf(n);};
+    var sno=qx('사물주소일련번호'), xi=qx('X좌표'), yi=qx('Y좌표');
+    if(sno<0||xi<0||yi<0) throw new Error('사물주소 조회 엑셀이 아닙니다(사물주소일련번호·X좌표·Y좌표 열 필요).');
+    var m=new Map(); for(var i=1;i<aoa.length;i++){ var r=aoa[i]||[]; var k=String(r[sno]||'').trim(); var x=parseFloat(r[xi]), y=parseFloat(r[yi]); if(k&&isFinite(x)&&isFinite(y))m.set(k,[x,y]); }
+    return m;
+}
+// 사물주소판 설치현황 + 조회맵 → 최종 18컬럼
+async function reqMatchObject(installFile, qmap){
+    if(!reqMaps) throw new Error('먼저 1단계에서 신청 공간데이터(zip)를 올리세요.');
+    var aoa=await reqReadAoa(installFile), hr=reqFindHeaderRow(aoa,'사물주소일련번호');
+    if(hr<1) throw new Error('사물주소판 설치현황 엑셀이 아닙니다(사물주소일련번호 열 없음).');
+    var H=reqCombineHeader(aoa,hr), ix=function(n){return H.indexOf(n);};
+    var ci={seq:ix('No'),serial:ix('사물주소판관리번호'),sno:ix('사물주소일련번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('사물본번'),sn:ix('사물부번'),nm:ix('사물명'),type:ix('사물유형코드'),w:ix('사물주소판가로길이값'),h:ix('사물주소판세로길이값'),dong:ix('행정구역')};
+    if(ci.serial<0) throw new Error('사물주소판관리번호 열을 찾지 못했습니다.');
+    var rows=[], qN=0, secN=0, noneN=0;
+    for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var serial=String(r[ci.serial]||'').trim(); if(!serial)continue;
+        var p5179=null, flag='';
+        var q=qmap&&qmap.get(String(r[ci.sno]||'').trim());
+        if(q){p5179=q;qN++;} else { var e=reqEstimateSection(r[ci.road],r[ci.mn]); if(e){p5179=e;secN++;}else{noneN++;} flag=REQ_FLAG_KAIS; }
+        var road=T_(r[ci.road]); var front=road==='없음'?'없음':road+' '+Z_(r[ci.mn])+'-'+Z_(r[ci.sn]); var fa=front.replace(/-0/g,'');
+        var use=T_(r[ci.nm]), fac=T_(r[ci.type]), st=T_(r[ci.status]);
+        var pt=p5179?reqToWgs(p5179):[0,0]; var emd=reqEmdName(p5179);
+        var name='사물주소판['+String(r[ci.seq]||'').trim()+'] '+fa+'__'+use+'__'+fac+'__'+st+flag;
+        rows.push([rows.length+1,pt[0],pt[1],String(r[ci.seq]||'').trim(),serial,name,st,'미점검',fa,use,fac,'사물주소판',NUM_(r[ci.w]),NUM_(r[ci.h]),'없음','없음',emd,'점검전'+flag]);
+    }
+    reqObjectFinal=rows;
+    return {total:rows.length,q:qN,sec:secN,none:noneN};
+}
+// 두 파일 다 올라오면 매칭 실행
+async function reqObjRun(){
+    var det=document.getElementById('reqObjDetail');
+    if(!reqObjInstallFile||!reqObjQueryMap){ if(det)det.textContent='설치현황·조회 엑셀 둘 다 올리면 매칭합니다.'; return; }
+    det.textContent='매칭 중...';
+    try{
+        var res=await reqMatchObject(reqObjInstallFile, reqObjQueryMap);
+        var msg='사물주소판 '+res.total.toLocaleString()+'건 · 조회좌표 '+res.q+'건 · 기초구간 '+res.sec+'건(카이스검색추천)';
+        if(res.none)msg+=' · 좌표못찾음 '+res.none+'건(0,0)';
+        det.textContent=msg;
+        if(typeof reqUpdateDownload==='function')reqUpdateDownload();
+    }catch(e){ reqObjectFinal=null; det.textContent='⚠ '+e.message; }
+}
+(function(){
+    var ei=document.getElementById('reqObjExcel'), qi=document.getElementById('reqObjQuery');
+    if(ei)ei.addEventListener('change', function(){ var f=ei.files&&ei.files[0]; var s=document.getElementById('reqObjStatus'); if(!f)return; reqObjInstallFile=f; s.textContent='올림 ✓'; reqObjRun(); });
+    if(qi)qi.addEventListener('change', async function(){ var f=qi.files&&qi.files[0]; var s=document.getElementById('reqObjQStatus'); if(!f)return; s.textContent='읽는 중...'; try{ reqObjQueryMap=await reqLoadObjQuery(f); s.textContent='올림 ✓ ('+reqObjQueryMap.size.toLocaleString()+'건)'; reqObjRun(); }catch(e){ reqObjQueryMap=null; s.textContent='실패'; document.getElementById('reqObjDetail').textContent='⚠ '+e.message; } });
+})();
+// ===== 통합 CSV 다운로드 (건물번호판 + 사물주소판, 앱 18컬럼 형식) =====
+var REQ_CSV_HEADERS=['인덱스','위도','경도','순번','일련번호','name','설치상태','조사여부','도로명주소','사용대상(건판은형식)','설치시설물','포인트색(시설물구분)','가로','세로','도로명판뒷면','도로명판방향','읍면동','점검내용'];
+// CSV 셀 이스케이프 (Mode①과 동일 규칙)
+function reqCsvCell(v){ var t=v==null?'':String(v); return /[",\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }
+// 다운로드 버튼 상태 갱신
+function reqUpdateDownload(){
+    var btn=document.getElementById('reqDownloadBtn'), info=document.getElementById('reqDownloadInfo'); if(!btn)return;
+    var b=reqBuildingFinal?reqBuildingFinal.length:0, o=reqObjectFinal?reqObjectFinal.length:0;
+    btn.disabled=!(b||o);
+    if(info)info.textContent=(b||o)?('건물번호판 '+b.toLocaleString()+'건 + 사물주소판 '+o.toLocaleString()+'건 = '+(b+o).toLocaleString()+'건'):'';
+}
+// 건물+사물 합쳐 CSV 생성·다운로드
+function reqDownloadCsv(){
+    var rows=[]; if(reqBuildingFinal)rows=rows.concat(reqBuildingFinal); if(reqObjectFinal)rows=rows.concat(reqObjectFinal);
+    if(!rows.length){ alert('먼저 건물번호판 또는 사물주소판을 매칭하세요.'); return; }
+    var parts=['﻿', REQ_CSV_HEADERS.map(reqCsvCell).join(',')+'\r\n'];
+    for(var i=0;i<rows.length;i++){ var r=rows[i].slice(); r[0]=i+1; parts.push(r.map(reqCsvCell).join(',')+'\r\n'); }
+    var blob=new Blob(parts,{type:'text/csv;charset=utf-8'}), url=URL.createObjectURL(blob), a=document.createElement('a');
+    a.href=url; a.download='신청매칭_건물사물_전체.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function(){URL.revokeObjectURL(url);},2000);
+}
+(function(){ var b=document.getElementById('reqDownloadBtn'); if(b)b.addEventListener('click',reqDownloadCsv); })();
 </script>
 <script>
 (function envCheck(){ try {
