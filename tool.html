@@ -1132,6 +1132,16 @@ button{ margin-top:1px; margin-bottom:1px; }
     <input type="file" id="reqRoadExcel" accept=".xlsx,.xls" hidden>
     <input type="file" id="reqBaseExcel" accept=".xlsx,.xls" hidden>
     <input type="file" id="reqGuideExcel" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqRoadGenChange" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqRoadGenInstall" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqRoadPlannedChange" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqRoadPlannedInstall" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqRoadSideChange" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqRoadSideInstall" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqBaseChange" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqBaseInstall" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqGuideChange" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqGuideInstall" accept=".xlsx,.xls" hidden>
     <div id="req2Popup" class="req2-popup" hidden><div class="req2-popup-box"><h3 id="req2PopupTitle" class="req2-popup-title"></h3><div id="req2PopupBody"></div><button id="req2PopupClose" type="button" class="req2-popup-btn">닫기</button></div></div>
     </details>
 
@@ -14255,16 +14265,100 @@ function req2BindChange(inputId, statusId, detailId, type, setter){
 })();
 // ===== 시설물별 '불러오기' 버튼 → 매칭방법 선택 팝업 (①과 같은 흐름, 신청에서 되는 것만) =====
 function req2ClosePopup(){ var p=document.getElementById('req2Popup'); if(p)p.hidden=true; }
-// title + [{label,inputId}] 로 팝업 열기. 버튼 누르면 해당 숨은 파일입력 click
-function req2OpenPopup(title, items){ var p=document.getElementById('req2Popup'), t=document.getElementById('req2PopupTitle'), b=document.getElementById('req2PopupBody'); if(!p||!t||!b)return; t.textContent=title; b.innerHTML=''; items.forEach(function(it){ var btn=document.createElement('button'); btn.type='button'; btn.className='req2-popup-btn'; btn.textContent=it.label; btn.addEventListener('click', function(){ req2ClosePopup(); var inp=document.getElementById(it.inputId); if(inp)inp.click(); }); b.appendChild(btn); }); p.hidden=false; }
+// title + items([{label,inputId} 또는 {head:'섹션명'}]) + note 로 팝업 열기
+function req2OpenPopup(title, items, note){ var p=document.getElementById('req2Popup'), t=document.getElementById('req2PopupTitle'), b=document.getElementById('req2PopupBody'); if(!p||!t||!b)return; t.textContent=title; b.innerHTML='';
+    if(note){ var nd=document.createElement('p'); nd.style.cssText='font-size:12.5px;color:#888;margin:0 0 8px'; nd.textContent=note; b.appendChild(nd); }
+    items.forEach(function(it){ if(it.head){ var hh=document.createElement('div'); hh.style.cssText='font-weight:700;margin:12px 0 4px;font-size:14px;color:#1565c0'; hh.textContent=it.head; b.appendChild(hh); return; } var btn=document.createElement('button'); btn.type='button'; btn.className='req2-popup-btn'; btn.textContent=it.label; btn.addEventListener('click', function(){ req2ClosePopup(); var inp=document.getElementById(it.inputId); if(inp)inp.click(); }); b.appendChild(btn); });
+    p.hidden=false; }
 (function(){
     var bld=document.getElementById('reqBuildingBtn'); if(bld)bld.addEventListener('click', function(){ var i=document.getElementById('reqBuildingExcel'); if(i)i.click(); }); // 건물은 한 방법뿐이라 바로
-    var road=document.getElementById('reqRoadBtn'); if(road)road.addEventListener('click', function(){ req2OpenPopup('도로명판 매칭 방법 선택하기', [{label:'도로명판 일괄변경 불러오기 및 매칭 (좌표 들어있는 파일)', inputId:'reqRoadExcel'}]); });
-    var base=document.getElementById('reqBaseBtn'); if(base)base.addEventListener('click', function(){ req2OpenPopup('기초번호판 매칭 방법 선택하기', [{label:'기초번호판 일괄변경 불러오기 및 매칭 (좌표 들어있는 파일)', inputId:'reqBaseExcel'}]); });
-    var guide=document.getElementById('reqGuideBtn'); if(guide)guide.addEventListener('click', function(){ req2OpenPopup('주소정보안내판 매칭 방법 선택하기', [{label:'주소정보안내판 일괄변경 불러오기 및 매칭 (좌표 들어있는 파일)', inputId:'reqGuideExcel'}]); });
+    var road=document.getElementById('reqRoadBtn'); if(road)road.addEventListener('click', function(){ req2OpenPopup('도로명판 매칭 방법 선택하기', [
+        {head:'도로명판 일괄변경(좌표들어있는파일) 엑셀과 매칭하기'},
+        {label:'일반도로명판 일괄변경 불러오기', inputId:'reqRoadGenChange'},
+        {label:'일반도로명판 설치현황 불러오기 및 매칭', inputId:'reqRoadGenInstall'},
+        {label:'예고용 도로명판 일괄변경 불러오기', inputId:'reqRoadPlannedChange'},
+        {label:'예고용 도로명판 설치현황 불러오기 및 매칭', inputId:'reqRoadPlannedInstall'},
+        {label:'이면도로명판 일괄변경 불러오기', inputId:'reqRoadSideChange'},
+        {label:'이면도로명판 설치현황 불러오기 및 매칭', inputId:'reqRoadSideInstall'}
+    ], '일반·예고용·이면 도로명판은 각각 불러오면 리스트가 자동으로 합쳐집니다. 먼저 일괄변경(좌표)을 불러온 뒤 설치현황을 불러와 매칭하세요.'); });
+    var base=document.getElementById('reqBaseBtn'); if(base)base.addEventListener('click', function(){ req2OpenPopup('기초번호판 매칭 방법 선택하기', [
+        {head:'기초번호판 일괄변경(좌표들어있는파일) 엑셀과 매칭하기'},
+        {label:'기초번호판 일괄변경 불러오기', inputId:'reqBaseChange'},
+        {label:'기초번호판 설치현황 불러오기 및 매칭', inputId:'reqBaseInstall'}
+    ], '먼저 일괄변경(좌표)을 불러온 뒤 설치현황을 불러와 매칭하세요.'); });
+    var guide=document.getElementById('reqGuideBtn'); if(guide)guide.addEventListener('click', function(){ req2OpenPopup('주소정보안내판 매칭 방법 선택하기', [
+        {head:'주소정보안내판 일괄변경(좌표들어있는파일) 엑셀과 매칭하기'},
+        {label:'주소정보안내판 일괄변경 불러오기', inputId:'reqGuideChange'},
+        {label:'주소정보안내판 설치현황 불러오기 및 매칭', inputId:'reqGuideInstall'}
+    ], '먼저 일괄변경(좌표)을 불러온 뒤 설치현황을 불러와 매칭하세요.'); });
     var obj=document.getElementById('reqObjBtn'); if(obj)obj.addEventListener('click', function(){ req2OpenPopup('사물주소판 매칭 방법 선택하기', [{label:'① 사물주소판 설치현황 불러오기', inputId:'reqObjExcel'},{label:'② 사물주소 조회 엑셀 불러오기 (좌표)', inputId:'reqObjQuery'}]); });
     var cl=document.getElementById('req2PopupClose'); if(cl)cl.addEventListener('click', req2ClosePopup);
     var pop=document.getElementById('req2Popup'); if(pop)pop.addEventListener('click', function(e){ if(e.target===pop)req2ClosePopup(); });
+})();
+// ===== 도로명판·기초번호판·안내판: 일괄변경(좌표) + 설치현황(필드) 두 단계 — ①과 동일 출력 =====
+var req2Coord={road_gen:new Map(),road_planned:new Map(),road_side:new Map(),base:new Map(),guide:new Map()};
+var req2Rows={road_gen:[],road_planned:[],road_side:[],base:[],guide:[]};
+// 명판방향 → 화살표
+function req2Arrow(v){ var d=String(v==null?'':v).replace(/\s/g,''); if(d.indexOf('한방향용')>=0)return '→'; if(d.indexOf('양방향용')>=0)return '↔'; if(d.indexOf('앞쪽방향용')>=0)return '↑'; return String(v==null?'':v).trim(); }
+// 본번-부번 (부번 0이면 생략)
+function req2NumPart(mn,sn){ var m=String(mn==null?'':mn).trim(), s=String(sn==null?'':sn).trim(), sv=Number(s.replace(/,/g,'')), hz=s!==''&&(!isFinite(sv)||sv!==0); if(!m&&!hz)return ''; return (m||'0')+(hz?'-'+s:''); }
+// 도로명판 앞/뒷면 주소 (시작 화살표 종료)
+function req2RoadAddr(road,sm,ss,em,es,dir){ return [String(road==null?'':road).trim(), req2NumPart(sm,ss), req2Arrow(dir), req2NumPart(em,es)].filter(Boolean).join(' ')||'없음'; }
+// 일괄변경 엑셀 → 해당 key의 serial→[x,y] 맵. 불러온 건수 반환
+async function req2CoordLoad(file, key){
+    var aoa=await reqReadAoa(file), hr=reqFindHeaderRow(aoa,'X좌표 값'); if(hr<0)hr=reqFindHeaderRow(aoa,'주소정보시설 관리번호');
+    if(hr<0) throw new Error('일괄변경 엑셀이 아닙니다(X좌표 값 열 없음).');
+    var H=(aoa[hr]||[]).map(function(x){return String(x).trim();});
+    var si=req2Col(H,['주소정보시설 관리번호','주소정보시설관리번호','시설물 관리번호']), xi=req2Col(H,['X좌표 값','X좌표값','X좌표']), yi=req2Col(H,['Y좌표 값','Y좌표값','Y좌표']);
+    if(si<0||xi<0||yi<0) throw new Error('관리번호·X·Y좌표 열을 찾지 못했습니다.');
+    var m=new Map(), n=0; for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var s=String(r[si]||'').trim(); var x=parseFloat(r[xi]), y=parseFloat(r[yi]); if(s&&isFinite(x)&&isFinite(y)&&x&&y){ m.set(s,[x,y]); n++; } }
+    req2Coord[key]=m; return n;
+}
+// 종류별 finals 재계산
+function req2RebuildFinals(){ var rg=req2Rows.road_gen.concat(req2Rows.road_planned,req2Rows.road_side); req2RoadFinal=rg.length?rg:null; req2BaseFinal=req2Rows.base.length?req2Rows.base:null; req2GuideFinal=req2Rows.guide.length?req2Rows.guide:null; }
+// 설치현황 엑셀 → 18컬럼 (key=road_gen|road_planned|road_side|base|guide). 좌표는 req2Coord[key]에서
+async function req2InstallLoad(file, key){
+    var aoa=await reqReadAoa(file);
+    var type = key.indexOf('road')===0?'road':key;
+    var hr = reqFindHeaderRow(aoa, type==='road'?'앞면한글도로명':'한글도로명'); if(hr<1)hr=reqFindHeaderRow(aoa,'주소정보시설관리번호');
+    if(hr<1) throw new Error('설치현황 엑셀 형식이 아닙니다.');
+    var H=reqCombineHeader(aoa,hr), ix=function(cs){return req2Col(H,cs);};
+    var ciSer=ix(['주소정보시설관리번호']), ciSeq=ix(['No']), ciSt=ix(['설치상태코드명','설치상태코드','설치상태']), ciW=ix(['주소정보시설가로값','가로값','가로']), ciH=ix(['주소정보시설세로값','세로값','세로']);
+    if(ciSer<0) throw new Error('주소정보시설관리번호 열을 찾지 못했습니다.');
+    var coord=req2Coord[key]||new Map(), rows=[], okXY=0;
+    for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var ser=String(r[ciSer]||'').trim(); if(!ser)continue;
+        var c=coord.get(ser), pt=[0,0], p5179=null; if(c){ p5179=c; pt=reqToWgs(c); okXY++; }
+        var st=T_(r[ciSt]), seq=String(r[ciSeq]||'').trim(), name, front, use, fac, color, dirOut='없음';
+        if(type==='road'){
+            var fr=ix(['앞면한글도로명']),fsm=ix(['앞면시작기초번호본번']),fss=ix(['앞면시작기초번호부번']),fem=ix(['앞면종료기초번호본번']),fes=ix(['앞면종료기초번호부번']),dir=ix(['도로명판방향코드명','도로명판방향코드']),u=ix(['주소정보시설사용대상코드명','주소정보시설사용대상코드','사용대상']),fc=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']);
+            front=req2RoadAddr(r[fr],r[fsm],r[fss],r[fem],r[fes],r[dir]).replace(/-0(?=\s|$)/g,''); use=T_(r[u]); fac=T_(r[fc]); dirOut=T_(r[dir]);
+            color=key==='road_planned'?'예고용도로명판':key==='road_side'?'이면도로명판':'도로명판';
+            name='['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
+        } else if(type==='base'){
+            var br=ix(['한글도로명']),bm=ix(['기초번호판기초번호본번','기초번호본번']),bs=ix(['기초번호판기초번호부번','기초번호부번']),bu=ix(['기초번호판사용대상코드명','사용대상','주소정보시설사용대상코드명']),bf=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']);
+            var road=T_(r[br]), mn=Z_(r[bm]), sn=Z_(r[bs]); front=(road==='없음'?'없음':road+' '+mn+(sn!=='0'?'-'+sn:'')).replace(/-0/g,''); use=T_(r[bu]); fac=T_(r[bf]); color='기초번호판';
+            name='기초번호판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
+        } else {
+            var gr=ix(['한글도로명']),gsm=ix(['시작기초번호본번']),gss=ix(['시작기초번호부번']),gem=ix(['종료기초번호본번']),ges=ix(['종료기초번호부번']),gu=ix(['설치지점설명']);
+            var sN=req2NumPart(r[gsm],r[gss]), eN=req2NumPart(r[gem],r[ges]), rd=T_(r[gr]);
+            front=([rd==='없음'?'':rd,sN].filter(Boolean).join(' ')+(eN?' ↔ '+eN:'')).replace(/-0/g,'').trim()||'없음'; use=T_(r[gu]); fac=use; color='주소정보안내판';
+            name='주소정보안내판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
+        }
+        rows.push([rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,color,NUM_(r[ciW]),NUM_(r[ciH]),'없음',dirOut,reqEmdName(p5179),'점검전']);
+    }
+    req2Rows[key]=rows; req2RebuildFinals(); return {rows:rows.length, okXY:okXY};
+}
+// 두 단계 입력 연결: 일괄변경(좌표) / 설치현황(매칭)
+(function(){
+    var detById={road_gen:'reqRoadDetail',road_planned:'reqRoadDetail',road_side:'reqRoadDetail',base:'reqBaseDetail',guide:'reqGuideDetail'};
+    var vlabel={road_gen:'일반도로명판',road_planned:'예고용도로명판',road_side:'이면도로명판',base:'기초번호판',guide:'주소정보안내판'};
+    function bindCoord(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var f=inp.files&&inp.files[0]; inp.value=''; if(!f)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 일괄변경 읽는 중...'; try{ var n=await req2CoordLoad(f,key); if(det)det.textContent=vlabel[key]+' 일괄변경 좌표 '+n.toLocaleString()+'건 읽음. 이제 설치현황을 불러오세요.'; }catch(e){ if(det)det.textContent='⚠ '+e.message; } }); }
+    function bindInstall(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var f=inp.files&&inp.files[0]; inp.value=''; if(!f)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 설치현황 매칭 중...'; try{ if(!req2Coord[key]||!req2Coord[key].size){ if(det)det.textContent='⚠ 먼저 '+vlabel[key]+' 일괄변경(좌표)을 불러오세요.'; return; } var res=await req2InstallLoad(f,key); if(det)det.textContent=vlabel[key]+' '+res.rows.toLocaleString()+'건 · 좌표매칭 '+res.okXY.toLocaleString()+'건'+(res.okXY<res.rows?(' · 미매칭 '+(res.rows-res.okXY)+'건'):''); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e){ if(det)det.textContent='⚠ '+e.message; } }); }
+    bindCoord('reqRoadGenChange','road_gen'); bindInstall('reqRoadGenInstall','road_gen');
+    bindCoord('reqRoadPlannedChange','road_planned'); bindInstall('reqRoadPlannedInstall','road_planned');
+    bindCoord('reqRoadSideChange','road_side'); bindInstall('reqRoadSideInstall','road_side');
+    bindCoord('reqBaseChange','base'); bindInstall('reqBaseInstall','base');
+    bindCoord('reqGuideChange','guide'); bindInstall('reqGuideInstall','guide');
 })();
 // ===== ①번(감독관) 건물·사물 미매칭 좌표 보완 — ②번 엔진 재사용, 통파일에서 맵 구성 =====
 var m1SpatialFile=null, m1Maps=null; // ①번이 불러온 공간데이터 통파일 / 거기서 만든 기초구간·읍면동 맵
