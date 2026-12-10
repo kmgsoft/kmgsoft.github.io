@@ -1082,7 +1082,8 @@ button{ margin-top:1px; margin-bottom:1px; }
     <details id="modeRequestSpatial" class="mode-block">
     <summary class="mode-summary">② 승인(신청) 공간데이터로 매칭 — 주소기반산업지원서비스에서 승인받아 받은 자료 (건물번호판·사물주소판 일부는 위치 부정확할 수 있음)</summary>
     <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 신청 공간데이터(통파일)로 매칭합니다. 신청 통파일엔 주출입구·기초구간만 있고 시설물 '판' 레이어가 없어서: <b>건물번호판</b>=설치현황 출입구관리번호→신청 주출입구, <b>사물주소판</b>=사물주소 조회 엑셀 좌표, <b>도로명판·기초번호판·안내판</b>=일괄변경 엑셀(좌표 들어있음)로 매칭합니다. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 찍고 이름·점검내용에 <b>__위치불명확</b>/<b>__위치불명확카이스검색추천</b> 표시(후자는 앱에서 카이스 검색 안내).</div>
-    <div class="req-row"><b>1단계.</b> 신청 공간데이터 통파일(zip) 올리기: <input type="file" id="reqSpatialZip" accept=".zip"> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
+    <div class="req-row"><b>1단계.</b> <button id="reqSpatialBtn" type="button">공간데이터 불러오기</button> <span style="color:#555;">신청 공간데이터(MAP) 전체 압축 통파일(zip)</span> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
+    <input type="file" id="reqSpatialZip" accept=".zip" hidden>
     <div class="req-detail" id="reqSpatialDetail"></div>
     <div class="facility-task-heading" style="margin-top:8px;">다운로드 설정 <span style="font-weight:400;font-size:12px;color:#888;">· 전체로 다운로드해도 앱에서 읍면동 등 조건별로 나눠 쓸 수 있습니다</span></div>
     <div class="req-row">읍면동 기준: <label><input type="radio" name="req2DongBasis" value="법정동" checked> 법정동</label> &nbsp; <label><input type="radio" name="req2DongBasis" value="행정동"> 행정동</label> <span style="font-size:12px;color:#888;">(신청 데이터는 법정동 읍면동 경계만 제공)</span></div>
@@ -1132,7 +1133,15 @@ button{ margin-top:1px; margin-bottom:1px; }
     </div>
     <div class="req-detail" id="reqObjDetail"></div>
     <div id="reqObjQStatus" style="font-size:12px;color:#888;margin:2px 0;"></div>
-    <div class="req-row" style="margin-top:10px;"><b>전체 통합:</b> <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
+    <div class="req-row" style="margin-top:10px;"><b>전체 통합:</b> <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <button id="reqDownloadXlsxBtn" type="button" disabled>전체 통합 엑셀 다운로드</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
+    <div class="facility-task-heading" style="margin-top:12px;">편집본 불러오기 <span style="font-weight:400;font-size:12px;color:#888;">· 시설물 내용을 따로 편집한 엑셀을 불러와 앱 CSV로 다운로드 (다운로드 설정 적용)</span></div>
+    <div class="installationDatasetControls">
+      <button id="reqEditBtn" type="button">엑셀 불러오기</button>
+      <div class="facility-download-name"><label for="reqEditName">CSV 파일명:</label><input id="reqEditName" type="text" placeholder="시설물_편집본" autocomplete="off"></div>
+      <button id="reqEditCsvBtn" type="button" disabled>CSV로 다운로드</button>
+      <span id="reqEditStatus" class="saved-contents">저장내용: 없음</span>
+    </div>
+    <input type="file" id="reqEditExcel" accept=".xlsx,.xls" hidden>
     <input type="file" id="reqBuildingExcel" accept=".xlsx,.xls" hidden>
     <input type="file" id="reqObjExcel" accept=".xlsx,.xls" hidden>
     <input type="file" id="reqObjQuery" accept=".xlsx,.xls" hidden>
@@ -14226,7 +14235,7 @@ function reqUpdateDownload(){
     var btn=document.getElementById('reqDownloadBtn'), info=document.getElementById('reqDownloadInfo'); if(!btn)return;
     var g=[['건물번호판',reqBuildingFinal],['사물주소판',reqObjectFinal],['도로명판',req2RoadFinal],['기초번호판',req2BaseFinal],['안내판',req2GuideFinal]];
     var tot=0, parts2=[]; for(var i=0;i<g.length;i++){ var n=g[i][1]?g[i][1].length:0; if(n){tot+=n; parts2.push(g[i][0]+' '+n.toLocaleString());} }
-    btn.disabled=!tot; if(info)info.textContent=tot?(parts2.join(' + ')+' = '+tot.toLocaleString()+'건'):'';
+    btn.disabled=!tot; var dx=document.getElementById('reqDownloadXlsxBtn'); if(dx)dx.disabled=!tot; if(info)info.textContent=tot?(parts2.join(' + ')+' = '+tot.toLocaleString()+'건'):'';
 }
 // 모든 종류 합쳐 통합 CSV
 function reqDownloadCsv(){
@@ -14235,6 +14244,20 @@ function reqDownloadCsv(){
     req2Csv(rows, req2Name('reqAllName','신청매칭_전체'));
 }
 (function(){ var b=document.getElementById('reqDownloadBtn'); if(b)b.addEventListener('click',reqDownloadCsv); })();
+// 전체 통합 엑셀
+(function(){ var dx=document.getElementById('reqDownloadXlsxBtn'); if(dx)dx.addEventListener('click', function(){ var rows=[]; [reqBuildingFinal,reqObjectFinal,req2RoadFinal,req2BaseFinal,req2GuideFinal].forEach(function(a){ if(a)rows=rows.concat(a); }); req2Xlsx(rows, req2Name('reqAllName','신청매칭_전체')); }); })();
+// 공간데이터 불러오기 버튼 → 숨은 zip 입력
+(function(){ var sb=document.getElementById('reqSpatialBtn'); if(sb)sb.addEventListener('click', function(){ var i=document.getElementById('reqSpatialZip'); if(i)i.click(); }); })();
+// 편집본 엑셀(앱 18컬럼) 불러와 CSV로 재출력
+var reqEditRows=null;
+// 편집본 엑셀 → 18컬럼 행 배열 (헤더행 건너뛰고 일련번호 있는 행만)
+async function reqEditLoad(file){ var aoa=await reqReadAoa(file); if(aoa.length<2) throw new Error('빈 엑셀입니다.'); var out=[]; for(var i=1;i<aoa.length;i++){ var r=aoa[i]||[]; if(!String(r[4]||'').trim())continue; var a=[]; for(var c=0;c<18;c++)a.push(r[c]!=null?r[c]:''); out.push(a); } return out; }
+(function(){
+    var eb=document.getElementById('reqEditBtn'), ei=document.getElementById('reqEditExcel');
+    if(eb)eb.addEventListener('click', function(){ if(ei)ei.click(); });
+    if(ei)ei.addEventListener('change', async function(){ var f=ei.files&&ei.files[0]; ei.value=''; if(!f)return; var s=document.getElementById('reqEditStatus'); if(s)s.textContent='읽는 중...'; try{ reqEditRows=await reqEditLoad(f); if(s)s.textContent='저장내용: '+reqEditRows.length.toLocaleString()+'건'; var c=document.getElementById('reqEditCsvBtn'); if(c)c.disabled=!reqEditRows.length; }catch(e){ reqEditRows=null; if(s)s.textContent='⚠ '+e.message; } });
+    var ec=document.getElementById('reqEditCsvBtn'); if(ec)ec.addEventListener('click', function(){ req2Csv(reqEditRows, req2Name('reqEditName','시설물_편집본')); });
+})();
 // ===== 도로명판·기초번호판·안내판: 일괄변경 엑셀(좌표 포함) 로더 (②전용, 행마다 좌표+필드) =====
 // 단일헤더에서 후보 이름 중 첫 일치 열 인덱스
 function req2Col(H, cands){ for(var i=0;i<cands.length;i++){ var k=H.indexOf(cands[i]); if(k>=0)return k; } return -1; }
