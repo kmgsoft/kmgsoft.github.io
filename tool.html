@@ -801,6 +801,8 @@ th,td{ border:1px solid var(--kmg-line); padding:8px 10px; text-align:left; whit
 #modeLocalSpatial>.mode-summary{ color:#1b5e20; }
 #modeRequestSpatial>.mode-summary{ color:#0d47a1; }
 .mode-note{ font-size:13px; color:#555; background:#f5f7fa; border-radius:8px; padding:8px 10px; margin:4px 0 10px; }
+.req-row{ margin:8px 0; font-size:14px; }
+.req-detail{ font-size:13px; color:#0d47a1; white-space:pre-line; margin:4px 0; }
 th{ background:#eef2f6; font-weight:700; color:var(--kmg-sub); position:sticky; top:0; }
 tr:nth-child(even) td{ background:#fafbfc; }
 /* 인포/다이얼로그 카드화 (오버레이는 반투명 배경, 패널은 카드) */
@@ -1067,7 +1069,10 @@ button{ margin-top:1px; margin-bottom:1px; }
 
     <details id="modeRequestSpatial" class="mode-block">
     <summary class="mode-summary">② 승인(신청) 공간데이터로 매칭 — 주소기반산업지원서비스에서 승인받아 받은 자료 (건물번호판·사물주소판 일부는 위치 부정확할 수 있음)</summary>
-    <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 공간데이터(통파일)로 매칭합니다. 건물번호판은 설치현황의 출입구관리번호로 신청 데이터 주출입구와 매칭(약 99%), 도로명판·기초번호판·안내판은 일괄변경 엑셀로 매칭(정확), 사물주소판은 사물주소 조회 엑셀로 매칭합니다. 매칭 안 되는 극소수(1% 미만)는 지오코딩으로 대략 위치만 찍고 이름 끝에 <b>__위치부정확</b>을 붙입니다. <b>(준비 중 — 업로드 칸과 매칭 기능을 다음 작업에서 추가합니다)</b></div>
+    <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 공간데이터(통파일)로 매칭합니다. 건물번호판은 설치현황의 출입구관리번호로 신청 데이터 주출입구와 매칭(약 99%), 도로명판·기초번호판·안내판은 일괄변경 엑셀로 매칭(정확), 사물주소판은 사물주소 조회 엑셀로 매칭합니다. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 위치만 찍고 이름 끝에 <b>__위치불명확</b> 표시를 붙입니다.</div>
+    <div class="req-row"><b>1단계.</b> 신청 공간데이터 통파일(zip) 올리기: <input type="file" id="reqSpatialZip" accept=".zip"> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
+    <div class="req-detail" id="reqSpatialDetail"></div>
+    <div class="req-row" id="reqStep2Note" style="color:#888;">2단계. 시설물 엑셀 올리고 매칭 — 다음 작업에서 추가</div>
     </details>
 
     <!-- 데이터가 표시될 HTML 테이블 -->
@@ -1351,6 +1356,7 @@ button{ margin-top:1px; margin-bottom:1px; }
     <script src="https://unpkg.com/shapefile@0.6.6/dist/shapefile.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.6.2/proj4.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
     <script>
         console.log("시작");
@@ -13875,6 +13881,67 @@ document.getElementById('RoadSectionDownloadCSV').addEventListener('click', func
         document.body.removeChild(link);
     });
     </script>
+<script>
+// ===== 모드② 승인(신청) 공간데이터 매칭 엔진 =====
+var reqMaps = null; // {entrc:Map, road2man:Map, man2intr:Map, sig:string}
+// DBF(cp949) 전체 행을 객체 배열로 읽기
+function reqParseDbf(buf){
+    var dv=new DataView(buf), nRec=dv.getUint32(4,true), hLen=dv.getUint16(8,true), rLen=dv.getUint16(10,true);
+    var fields=[], p=32;
+    while(dv.getUint8(p)!==0x0D){ var nm=''; for(var i=0;i<11;i++){var c=dv.getUint8(p+i); if(c===0)break; nm+=String.fromCharCode(c);} fields.push({name:nm,len:dv.getUint8(p+16)}); p+=32; if(p>buf.byteLength)break; }
+    var dec=new TextDecoder('euc-kr'), u8=new Uint8Array(buf), rows=[], off=hLen;
+    for(var r=0;r<nRec;r++){ var q=off+1, row={}; for(var f=0;f<fields.length;f++){ row[fields[f].name]=dec.decode(u8.subarray(q,q+fields[f].len)).trim(); q+=fields[f].len; } rows.push(row); off+=rLen; }
+    return rows;
+}
+// SHP 도형 배열 읽기 (포인트/폴리라인/폴리곤). 각 레코드 = 좌표점 배열
+function reqParseShp(buf){
+    var dv=new DataView(buf), off=100, len=buf.byteLength, out=[];
+    while(off+8<=len){ var clen=dv.getInt32(off+4,false)*2, t=dv.getInt32(off+8,true), g=null;
+        if(t===1||t===11||t===21){ g=[[dv.getFloat64(off+12,true),dv.getFloat64(off+20,true)]]; }
+        else if(t===3||t===5||t===13||t===15||t===23||t===25){ var npts=dv.getInt32(off+8+40,true), np=dv.getInt32(off+8+36,true), ps=off+8+44+np*4; g=[]; for(var i=0;i<npts;i++){ g.push([dv.getFloat64(ps+i*16,true),dv.getFloat64(ps+i*16+8,true)]); } }
+        out.push(g); off+=8+clen;
+    }
+    return out;
+}
+// 좌표점 배열의 중점
+function reqCentroid(pts){ if(!pts||!pts.length)return null; var sx=0,sy=0; for(var i=0;i<pts.length;i++){sx+=pts[i][0];sy+=pts[i][1];} return [sx/pts.length, sy/pts.length]; }
+// JSZip 안에서 파일명이 name으로 끝나는 엔트리 찾기(대소문자 무시)
+function reqFindEntry(zip, name){ var lc=name.toLowerCase(), hit=null; zip.forEach(function(path,file){ if(!file.dir && path.toLowerCase().indexOf(lc)>=0 && path.toLowerCase().lastIndexOf(lc)===path.toLowerCase().length-lc.length) hit=file; }); return hit; }
+// 한 레이어(shp+dbf) 읽어 {rows, geoms} 반환
+async function reqReadLayer(zip, base){
+    var shp=reqFindEntry(zip, base+'.shp'), dbf=reqFindEntry(zip, base+'.dbf');
+    if(!shp||!dbf) return null;
+    var sb=await shp.async('arraybuffer'), db=await dbf.async('arraybuffer');
+    return { rows:reqParseDbf(db), geoms:reqParseShp(sb) };
+}
+// 신청 zip에서 레이어 3개 읽어 매칭용 맵 구성 (zip안에 nested zip 있으면 한 번 풀어서 재시도)
+async function reqBuildMaps(file){
+    var zip=await JSZip.loadAsync(file);
+    if(!reqFindEntry(zip,'TL_SPBD_ENTRC.shp')){ var inner=null; zip.forEach(function(p,f){ if(!f.dir && p.toLowerCase().slice(-4)==='.zip') inner=f; }); if(inner){ zip=await JSZip.loadAsync(await inner.async('arraybuffer')); } }
+    var entL=await reqReadLayer(zip,'TL_SPBD_ENTRC'), intL=await reqReadLayer(zip,'TL_SPRD_INTRVL'), manL=await reqReadLayer(zip,'TL_SPRD_MANAGE');
+    if(!entL) throw new Error('신청 공간데이터에 주출입구(TL_SPBD_ENTRC)가 없습니다. 올바른 통파일인지 확인하세요.');
+    var entrc=new Map(), sig='';
+    for(var i=0;i<entL.rows.length;i++){ var r=entL.rows[i], g=entL.geoms[i]; if(!g||!g[0])continue; sig=r.SIG_CD||sig; entrc.set(r.SIG_CD+'|'+parseInt(r.ENT_MAN_NO,10), g[0]); }
+    var road2man=new Map(), man2intr=new Map();
+    if(manL){ for(var m=0;m<manL.rows.length;m++){ var mr=manL.rows[m]; if(!mr.RN||!mr.RDS_MAN_NO)continue; if(!road2man.has(mr.RN))road2man.set(mr.RN,new Set()); road2man.get(mr.RN).add(mr.RDS_MAN_NO); } }
+    if(intL){ for(var k=0;k<intL.rows.length;k++){ var ir=intL.rows[k], ig=intL.geoms[k]; if(!ig)continue; var c=reqCentroid(ig); if(!c)continue; if(!man2intr.has(ir.RDS_MAN_NO))man2intr.set(ir.RDS_MAN_NO,[]); man2intr.get(ir.RDS_MAN_NO).push({odd:parseInt(ir.ODD_BSI_MN,10),eve:parseInt(ir.EVE_BSI_MN,10),c:c}); } }
+    return { entrc:entrc, road2man:road2man, man2intr:man2intr, sig:sig, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0) };
+}
+// 신청 zip 업로드 핸들러
+(function(){
+    var inp=document.getElementById('reqSpatialZip'); if(!inp)return;
+    inp.addEventListener('change', async function(){
+        var st=document.getElementById('reqSpatialStatus'), det=document.getElementById('reqSpatialDetail');
+        var file=inp.files&&inp.files[0]; if(!file)return;
+        st.textContent='읽는 중...'; det.textContent='';
+        try{
+            reqMaps=await reqBuildMaps(file);
+            st.textContent='읽기 완료 ✓';
+            det.textContent='지역코드 '+(reqMaps.sig||'?')+' · 주출입구 '+reqMaps.entN.toLocaleString()+'개 · 기초구간 '+reqMaps.intN.toLocaleString()+'개(도로 '+reqMaps.roadN.toLocaleString()+'개)';
+        }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
+    });
+})();
+</script>
 <script>
 (function envCheck(){ try {
   var msgs = [];
