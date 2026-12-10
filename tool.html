@@ -803,6 +803,11 @@ th,td{ border:1px solid var(--kmg-line); padding:8px 10px; text-align:left; whit
 .mode-note{ font-size:13px; color:#555; background:#f5f7fa; border-radius:8px; padding:8px 10px; margin:4px 0 10px; }
 .req-row{ margin:8px 0; font-size:14px; }
 .req-detail{ font-size:13px; color:#0d47a1; white-space:pre-line; margin:4px 0; }
+.req-fac{ border:1px solid #d7deea; border-radius:8px; padding:8px 10px; margin:8px 0; background:#fafbfd; }
+.req-fac-h{ font-weight:700; font-size:14px; margin-bottom:2px; }
+.req-fac-sub{ font-weight:400; font-size:12px; color:#888; }
+.req2-dl{ font-size:13px; }
+.req2-dl input[type=text]{ width:120px; padding:2px 6px; }
 th{ background:#eef2f6; font-weight:700; color:var(--kmg-sub); position:sticky; top:0; }
 tr:nth-child(even) td{ background:#fafbfc; }
 /* 인포/다이얼로그 카드화 (오버레이는 반투명 배경, 패널은 카드) */
@@ -1072,14 +1077,39 @@ button{ margin-top:1px; margin-bottom:1px; }
     <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 공간데이터(통파일)로 <b>건물번호판·사물주소판</b>을 매칭합니다(이 둘만 일괄변경에 좌표가 없음). 건물번호판은 설치현황의 출입구관리번호로 신청 주출입구와 매칭(약 99%), 사물주소판은 사물주소 조회 엑셀의 좌표로 매칭. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 위치만 찍고, 이름·점검내용 끝에 <b>__위치불명확</b> 또는 <b>__위치불명확카이스검색추천</b> 표시를 붙입니다(후자는 앱에서 카이스 검색 안내). 도로명판·기초번호판·안내판은 일괄변경에 좌표가 있으니 위 ① 섹션의 '일괄변경 매칭'을 쓰세요.</div>
     <div class="req-row"><b>1단계.</b> 신청 공간데이터 통파일(zip) 올리기: <input type="file" id="reqSpatialZip" accept=".zip"> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
     <div class="req-detail" id="reqSpatialDetail"></div>
-    <div class="req-row"><b>2단계.</b> 시설물 설치현황 엑셀 올리고 매칭 <span style="color:#888;">(1단계 먼저)</span></div>
-    <div class="req-row" style="padding-left:14px;">· 건물번호판 설치현황: <input type="file" id="reqBuildingExcel" accept=".xlsx,.xls"> <span id="reqBuildingStatus"></span></div>
-    <div class="req-detail" id="reqBuildingDetail"></div>
-    <div class="req-row" style="padding-left:14px;">· 사물주소판 설치현황: <input type="file" id="reqObjExcel" accept=".xlsx,.xls"> <span id="reqObjStatus"></span></div>
-    <div class="req-row" style="padding-left:14px;">· 사물주소 조회 엑셀(좌표): <input type="file" id="reqObjQuery" accept=".xlsx,.xls"> <span id="reqObjQStatus"></span></div>
-    <div class="req-detail" id="reqObjDetail"></div>
-    <div class="req-row" style="margin-top:8px;"><b>3단계.</b> <button id="reqDownloadBtn" type="button" disabled>통합 CSV 다운로드 (앱 전용)</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
-    <div class="req-row" style="color:#888;font-size:12.5px;">※ 도로명판·기초번호판·안내판은 일괄변경 엑셀에 좌표가 들어있어, 위 ① 섹션의 해당 '일괄변경 매칭'으로 받으면 됩니다. 이 ②번은 일괄변경에 좌표가 없는 <b>건물번호판·사물주소판</b> 전용입니다.</div>
+    <div class="req-row"><b>2단계.</b> 시설물 종류별로 올리고 매칭 (1단계 먼저). 종류마다 따로 받거나, 맨 아래 [전체 통합]으로 한 번에.</div>
+    <!-- 건물번호판 -->
+    <div class="req-fac"><div class="req-fac-h">건물번호판 <span class="req-fac-sub">(신청 주출입구 매칭)</span></div>
+      <div class="req-row">설치현황 엑셀: <input type="file" id="reqBuildingExcel" accept=".xlsx,.xls"> <span id="reqBuildingStatus"></span></div>
+      <div class="req-detail" id="reqBuildingDetail"></div>
+      <div class="req-row req2-dl">파일명 <input type="text" id="reqBuildingName" placeholder="건물번호판" autocomplete="off"> <button id="reqBuildingCsv" type="button" disabled>CSV 다운로드</button> <button id="reqBuildingXlsx" type="button" disabled>엑셀 다운로드</button></div>
+    </div>
+    <!-- 사물주소판 -->
+    <div class="req-fac"><div class="req-fac-h">사물주소판 <span class="req-fac-sub">(사물주소 조회 좌표 매칭)</span></div>
+      <div class="req-row">설치현황 엑셀: <input type="file" id="reqObjExcel" accept=".xlsx,.xls"> <span id="reqObjStatus"></span></div>
+      <div class="req-row">사물주소 조회 엑셀(좌표): <input type="file" id="reqObjQuery" accept=".xlsx,.xls"> <span id="reqObjQStatus"></span></div>
+      <div class="req-detail" id="reqObjDetail"></div>
+      <div class="req-row req2-dl">파일명 <input type="text" id="reqObjName" placeholder="사물주소판" autocomplete="off"> <button id="reqObjCsv" type="button" disabled>CSV 다운로드</button> <button id="reqObjXlsx" type="button" disabled>엑셀 다운로드</button></div>
+    </div>
+    <!-- 도로명판 -->
+    <div class="req-fac"><div class="req-fac-h">도로명판 <span class="req-fac-sub">(일괄변경 엑셀, 좌표 들어있음)</span></div>
+      <div class="req-row">일괄변경 엑셀: <input type="file" id="reqRoadExcel" accept=".xlsx,.xls"> <span id="reqRoadStatus"></span></div>
+      <div class="req-detail" id="reqRoadDetail"></div>
+      <div class="req-row req2-dl">파일명 <input type="text" id="reqRoadName" placeholder="도로명판" autocomplete="off"> <button id="reqRoadCsv" type="button" disabled>CSV 다운로드</button> <button id="reqRoadXlsx" type="button" disabled>엑셀 다운로드</button></div>
+    </div>
+    <!-- 기초번호판 -->
+    <div class="req-fac"><div class="req-fac-h">기초번호판 <span class="req-fac-sub">(일괄변경 엑셀, 좌표 들어있음)</span></div>
+      <div class="req-row">일괄변경 엑셀: <input type="file" id="reqBaseExcel" accept=".xlsx,.xls"> <span id="reqBaseStatus"></span></div>
+      <div class="req-detail" id="reqBaseDetail"></div>
+      <div class="req-row req2-dl">파일명 <input type="text" id="reqBaseName" placeholder="기초번호판" autocomplete="off"> <button id="reqBaseCsv" type="button" disabled>CSV 다운로드</button> <button id="reqBaseXlsx" type="button" disabled>엑셀 다운로드</button></div>
+    </div>
+    <!-- 주소정보안내판 -->
+    <div class="req-fac"><div class="req-fac-h">주소정보안내판 <span class="req-fac-sub">(일괄변경 엑셀, 좌표 들어있음)</span></div>
+      <div class="req-row">일괄변경 엑셀: <input type="file" id="reqGuideExcel" accept=".xlsx,.xls"> <span id="reqGuideStatus"></span></div>
+      <div class="req-detail" id="reqGuideDetail"></div>
+      <div class="req-row req2-dl">파일명 <input type="text" id="reqGuideName" placeholder="주소정보안내판" autocomplete="off"> <button id="reqGuideCsv" type="button" disabled>CSV 다운로드</button> <button id="reqGuideXlsx" type="button" disabled>엑셀 다운로드</button></div>
+    </div>
+    <div class="req-row" style="margin-top:8px;"><b>3단계(전체).</b> <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
     </details>
 
     <!-- 데이터가 표시될 HTML 테이블 -->
@@ -14125,23 +14155,78 @@ async function reqObjRun(){
 var REQ_CSV_HEADERS=['인덱스','위도','경도','순번','일련번호','name','설치상태','조사여부','도로명주소','사용대상(건판은형식)','설치시설물','포인트색(시설물구분)','가로','세로','도로명판뒷면','도로명판방향','읍면동','점검내용'];
 // CSV 셀 이스케이프 (Mode①과 동일 규칙)
 function reqCsvCell(v){ var t=v==null?'':String(v); return /[",\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }
-// 다운로드 버튼 상태 갱신
+var req2RoadFinal=null, req2BaseFinal=null, req2GuideFinal=null; // 도로명·기초·안내 최종행(작업158에서 채움)
+// 파일명 칸 값 정리(없으면 기본값), 금지문자 제거
+function req2Name(id, def){ var el=document.getElementById(id); var v=el&&el.value?el.value.trim():''; v=(v||def).replace(/[\\\/:*?"<>|]/g,'_'); return v; }
+// 다운로드 트리거(Blob)
+function req2Save(blob, fname){ var url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=fname; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function(){URL.revokeObjectURL(url);},2000); }
+// 행 배열 → 앱 18컬럼 CSV 다운로드(BOM+CRLF, 인덱스 재부여)
+function req2Csv(rows, fname){ if(!rows||!rows.length){ alert('먼저 매칭하세요.'); return; } var parts=['﻿', REQ_CSV_HEADERS.map(reqCsvCell).join(',')+'\r\n']; for(var i=0;i<rows.length;i++){ var r=rows[i].slice(); r[0]=i+1; parts.push(r.map(reqCsvCell).join(',')+'\r\n'); } req2Save(new Blob(parts,{type:'text/csv;charset=utf-8'}), fname+'.csv'); }
+// 행 배열 → 엑셀(xlsx) 다운로드
+function req2Xlsx(rows, fname){ if(!rows||!rows.length){ alert('먼저 매칭하세요.'); return; } if(typeof XLSX==='undefined'){ alert('엑셀 라이브러리 로드 실패'); return; } var aoa=[REQ_CSV_HEADERS.slice()]; for(var i=0;i<rows.length;i++){ var r=rows[i].slice(); r[0]=i+1; aoa.push(r); } var ws=XLSX.utils.aoa_to_sheet(aoa), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'data'); XLSX.writeFile(wb, fname+'.xlsx'); }
+// 종류별 다운로드 버튼 1쌍 활성/비활성 + 클릭 연결
+function req2Bind(csvId, xlsxId, nameId, getter, def){ var c=document.getElementById(csvId), x=document.getElementById(xlsxId); if(c&&!c._bound){ c._bound=1; c.addEventListener('click', function(){ req2Csv(getter(), req2Name(nameId, def)); }); } if(x&&!x._bound){ x._bound=1; x.addEventListener('click', function(){ req2Xlsx(getter(), req2Name(nameId, def)); }); } var n=getter()?getter().length:0; if(c)c.disabled=!n; if(x)x.disabled=!n; }
+// 다운로드 버튼 상태 갱신(종류별 + 전체)
 function reqUpdateDownload(){
+    req2Bind('reqBuildingCsv','reqBuildingXlsx','reqBuildingName',function(){return reqBuildingFinal;},'건물번호판');
+    req2Bind('reqObjCsv','reqObjXlsx','reqObjName',function(){return reqObjectFinal;},'사물주소판');
+    req2Bind('reqRoadCsv','reqRoadXlsx','reqRoadName',function(){return req2RoadFinal;},'도로명판');
+    req2Bind('reqBaseCsv','reqBaseXlsx','reqBaseName',function(){return req2BaseFinal;},'기초번호판');
+    req2Bind('reqGuideCsv','reqGuideXlsx','reqGuideName',function(){return req2GuideFinal;},'주소정보안내판');
     var btn=document.getElementById('reqDownloadBtn'), info=document.getElementById('reqDownloadInfo'); if(!btn)return;
-    var b=reqBuildingFinal?reqBuildingFinal.length:0, o=reqObjectFinal?reqObjectFinal.length:0;
-    btn.disabled=!(b||o);
-    if(info)info.textContent=(b||o)?('건물번호판 '+b.toLocaleString()+'건 + 사물주소판 '+o.toLocaleString()+'건 = '+(b+o).toLocaleString()+'건'):'';
+    var g=[['건물번호판',reqBuildingFinal],['사물주소판',reqObjectFinal],['도로명판',req2RoadFinal],['기초번호판',req2BaseFinal],['안내판',req2GuideFinal]];
+    var tot=0, parts2=[]; for(var i=0;i<g.length;i++){ var n=g[i][1]?g[i][1].length:0; if(n){tot+=n; parts2.push(g[i][0]+' '+n.toLocaleString());} }
+    btn.disabled=!tot; if(info)info.textContent=tot?(parts2.join(' + ')+' = '+tot.toLocaleString()+'건'):'';
 }
-// 건물+사물 합쳐 CSV 생성·다운로드
+// 모든 종류 합쳐 통합 CSV
 function reqDownloadCsv(){
-    var rows=[]; if(reqBuildingFinal)rows=rows.concat(reqBuildingFinal); if(reqObjectFinal)rows=rows.concat(reqObjectFinal);
-    if(!rows.length){ alert('먼저 건물번호판 또는 사물주소판을 매칭하세요.'); return; }
-    var parts=['﻿', REQ_CSV_HEADERS.map(reqCsvCell).join(',')+'\r\n'];
-    for(var i=0;i<rows.length;i++){ var r=rows[i].slice(); r[0]=i+1; parts.push(r.map(reqCsvCell).join(',')+'\r\n'); }
-    var blob=new Blob(parts,{type:'text/csv;charset=utf-8'}), url=URL.createObjectURL(blob), a=document.createElement('a');
-    a.href=url; a.download='신청매칭_건물사물_전체.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function(){URL.revokeObjectURL(url);},2000);
+    var rows=[]; [reqBuildingFinal,reqObjectFinal,req2RoadFinal,req2BaseFinal,req2GuideFinal].forEach(function(a){ if(a)rows=rows.concat(a); });
+    if(!rows.length){ alert('먼저 시설물을 매칭하세요.'); return; }
+    req2Csv(rows, req2Name('reqAllName','신청매칭_전체'));
 }
 (function(){ var b=document.getElementById('reqDownloadBtn'); if(b)b.addEventListener('click',reqDownloadCsv); })();
+// ===== 도로명판·기초번호판·안내판: 일괄변경 엑셀(좌표 포함) 로더 (②전용, 행마다 좌표+필드) =====
+// 단일헤더에서 후보 이름 중 첫 일치 열 인덱스
+function req2Col(H, cands){ for(var i=0;i<cands.length;i++){ var k=H.indexOf(cands[i]); if(k>=0)return k; } return -1; }
+// 일괄변경 엑셀 → 최종 18컬럼. type: road|base|guide
+async function req2LoadChange(file, type){
+    if(typeof XLSX==='undefined') throw new Error('엑셀 라이브러리(XLSX) 로드 실패');
+    var aoa=await reqReadAoa(file), hr=reqFindHeaderRow(aoa,'X좌표 값'); if(hr<0)hr=reqFindHeaderRow(aoa,'주소정보시설 관리번호'); if(hr<0)hr=reqFindHeaderRow(aoa,'No');
+    if(hr<0) throw new Error('일괄변경 엑셀 형식이 아닙니다(X좌표 값 열 없음).');
+    var H=(aoa[hr]||[]).map(function(x){return String(x).trim();});
+    var ci={seq:req2Col(H,['No','순번']),serial:req2Col(H,['주소정보시설 관리번호','주소정보시설관리번호','시설물 관리번호']),x:req2Col(H,['X좌표 값','X좌표값','X좌표']),y:req2Col(H,['Y좌표 값','Y좌표값','Y좌표']),road:req2Col(H,['설치지점 도로 명','설치지점도로명','앞면 한글도로 명','한글도로명','도로 명','도로명']),mn:req2Col(H,['설치지점 기초번호본번','설치지점기초번호본번','앞면 시작 기초번호본번','시작 기초번호본번','기초번호판 기초번호본번']),sn:req2Col(H,['설치지점 기초번호부번','설치지점기초번호부번','앞면 시작 기초번호부번','시작 기초번호부번','기초번호판 기초번호부번']),status:req2Col(H,['설치 상태','설치상태','설치상태코드명','설치상태코드']),w:req2Col(H,['주소정보시설 가로 값','주소정보시설가로값','가로']),h:req2Col(H,['주소정보시설 세로 값','주소정보시설세로값','세로']),use:req2Col(H,['주소정보시설 사용 대상','주소정보시설사용대상','사용대상','설치지점 설명','설치지점설명']),fac:req2Col(H,['도로시설물 구분','도로시설물','도로시설물 구분 명'])};
+    if(ci.x<0||ci.y<0) throw new Error('X·Y좌표 열을 찾지 못했습니다.');
+    var prefix=(type==='base'?'기초번호판':type==='guide'?'주소정보안내판':''), color=(type==='base'?'기초번호판':type==='guide'?'주소정보안내판':'도로명판');
+    var rows=[], okXY=0;
+    for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var serial=ci.serial>=0?String(r[ci.serial]||'').trim():''; var xs=String(r[ci.x]||'').trim(), ys=String(r[ci.y]||'').trim(); if(!serial && !xs)continue;
+        var x=parseFloat(xs), y=parseFloat(ys), pt=[0,0], p5179=null;
+        if(isFinite(x)&&isFinite(y)&&x!==0&&y!==0){ p5179=[x,y]; pt=reqToWgs(p5179); okXY++; }
+        var road=T_(r[ci.road]), mn=Z_(r[ci.mn]), sn=Z_(r[ci.sn]);
+        var roadAddr=road==='없음'?'없음':road+' '+mn+'-'+sn, nameAddr=roadAddr.replace(/-0$/,'');
+        var use=T_(ci.use>=0?r[ci.use]:''), fac=T_(ci.fac>=0?r[ci.fac]:''), st=T_(r[ci.status]), seq=String(r[ci.seq]||'').trim();
+        var emd=reqEmdName(p5179);
+        var name=(prefix?prefix+'['+seq+'] ':'['+seq+'] ')+nameAddr+'__'+use+'__'+fac+'__'+st;
+        rows.push([rows.length+1,pt[0],pt[1],seq,serial,name,st,'미점검',roadAddr,use,fac,color,NUM_(ci.w>=0?r[ci.w]:''),NUM_(ci.h>=0?r[ci.h]:''),'없음','없음',emd,'점검전']);
+    }
+    return {rows:rows, okXY:okXY};
+}
+// 일괄변경 업로드 1종 처리(상태/상세/결과저장/다운로드갱신)
+function req2BindChange(inputId, statusId, detailId, type, setter){
+    var inp=document.getElementById(inputId); if(!inp)return;
+    inp.addEventListener('change', async function(){
+        var st=document.getElementById(statusId), det=document.getElementById(detailId), f=inp.files&&inp.files[0]; if(!f)return;
+        st.textContent='읽는 중...'; det.textContent='';
+        try{ var res=await req2LoadChange(f, type); setter(res.rows); st.textContent='완료 ✓';
+            det.textContent=res.rows.length.toLocaleString()+'건 · 좌표 '+res.okXY.toLocaleString()+'건'+(res.okXY<res.rows.length?(' · 좌표없음 '+(res.rows.length-res.okXY)+'건(0,0)'):'');
+            if(typeof reqUpdateDownload==='function')reqUpdateDownload();
+        }catch(e){ setter(null); st.textContent='실패'; det.textContent='⚠ '+e.message; if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }
+    });
+}
+(function(){
+    req2BindChange('reqRoadExcel','reqRoadStatus','reqRoadDetail','road',function(v){req2RoadFinal=v;});
+    req2BindChange('reqBaseExcel','reqBaseStatus','reqBaseDetail','base',function(v){req2BaseFinal=v;});
+    req2BindChange('reqGuideExcel','reqGuideStatus','reqGuideDetail','guide',function(v){req2GuideFinal=v;});
+})();
 // ===== ①번(감독관) 건물·사물 미매칭 좌표 보완 — ②번 엔진 재사용, 통파일에서 맵 구성 =====
 var m1SpatialFile=null, m1Maps=null; // ①번이 불러온 공간데이터 통파일 / 거기서 만든 기초구간·읍면동 맵
 // 통파일에서 기초구간·도로구간·읍면동 맵 1회 구성(캐시)
