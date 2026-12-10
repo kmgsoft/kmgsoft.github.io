@@ -1072,7 +1072,9 @@ button{ margin-top:1px; margin-bottom:1px; }
     <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 공간데이터(통파일)로 매칭합니다. 건물번호판은 설치현황의 출입구관리번호로 신청 데이터 주출입구와 매칭(약 99%), 도로명판·기초번호판·안내판은 일괄변경 엑셀로 매칭(정확), 사물주소판은 사물주소 조회 엑셀로 매칭합니다. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 위치만 찍고 이름 끝에 <b>__위치불명확</b> 표시를 붙입니다.</div>
     <div class="req-row"><b>1단계.</b> 신청 공간데이터 통파일(zip) 올리기: <input type="file" id="reqSpatialZip" accept=".zip"> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
     <div class="req-detail" id="reqSpatialDetail"></div>
-    <div class="req-row" id="reqStep2Note" style="color:#888;">2단계. 시설물 엑셀 올리고 매칭 — 다음 작업에서 추가</div>
+    <div class="req-row"><b>2단계.</b> 시설물 설치현황 엑셀 올리고 매칭 <span style="color:#888;">(1단계 먼저)</span></div>
+    <div class="req-row" style="padding-left:14px;">· 건물번호판 설치현황: <input type="file" id="reqBuildingExcel" accept=".xlsx,.xls"> <span id="reqBuildingStatus"></span></div>
+    <div class="req-detail" id="reqBuildingDetail"></div>
     </details>
 
     <!-- 데이터가 표시될 HTML 테이블 -->
@@ -13939,6 +13941,61 @@ async function reqBuildMaps(file){
             st.textContent='읽기 완료 ✓';
             det.textContent='지역코드 '+(reqMaps.sig||'?')+' · 주출입구 '+reqMaps.entN.toLocaleString()+'개 · 기초구간 '+reqMaps.intN.toLocaleString()+'개(도로 '+reqMaps.roadN.toLocaleString()+'개)';
         }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
+    });
+})();
+// ===== 건물번호판 매칭 (설치현황 출입구관리번호 → 신청 주출입구) =====
+var reqBuildingRows = null; // 매칭 결과 행(다음 작업에서 지오코딩/기초구간/CSV에 사용)
+// 엑셀 첫 시트를 2차원 배열로 읽기
+async function reqReadAoa(file){
+    var buf=await file.arrayBuffer(), wb=XLSX.read(new Uint8Array(buf),{type:'array'}), ws=wb.Sheets[wb.SheetNames[0]];
+    return XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
+}
+// mustHave 셀이 있는 헤더행 인덱스 찾기(상단 8행 내)
+function reqFindHeaderRow(aoa, mustHave){
+    for(var i=0;i<Math.min(8,aoa.length);i++){ var row=aoa[i]||[]; for(var c=0;c<row.length;c++){ if(String(row[c]).trim()===mustHave) return i; } } return -1;
+}
+// 2줄 병합 헤더 합치기(아래줄 우선, 비면 윗줄)
+function reqCombineHeader(aoa, hr){
+    var top=aoa[hr-1]||[], sub=aoa[hr]||[], w=Math.max(top.length,sub.length), h=[];
+    for(var c=0;c<w;c++){ var s=String(sub[c]||'').trim(), t=String(top[c]||'').trim(); h[c]=s||t; } return h;
+}
+// 출입구관리번호 → 'SIG|ENT_MAN_NO' 키 (BEN0000M527500011600 → 52750|11600)
+function reqEntranceKey(v){
+    var s=String(v||'').trim(); if(s.length<14)return null; var sig=s.substring(8,13); if(!/^\d{5}$/.test(sig))return null; var n=parseInt(s.substring(13),10); if(!Number.isFinite(n))return null; return sig+'|'+n;
+}
+// 건물번호판 설치현황 엑셀을 신청 주출입구와 매칭
+async function reqMatchBuilding(file){
+    if(!reqMaps) throw new Error('먼저 1단계에서 신청 공간데이터(zip)를 올리세요.');
+    if(typeof XLSX==='undefined') throw new Error('엑셀 라이브러리(XLSX) 로드 실패');
+    var aoa=await reqReadAoa(file), hr=reqFindHeaderRow(aoa,'출입구관리번호');
+    if(hr<1) throw new Error('건물번호판 설치현황 엑셀이 아닙니다(출입구관리번호 열 없음).');
+    var H=reqCombineHeader(aoa,hr), ix=function(n){return H.indexOf(n);};
+    var ci={serial:ix('건물번호판관리번호'),ent:ix('출입구관리번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('건물본번'),sn:ix('건물부번'),use:ix('건물번호판용도형태코드'),buse:ix('대표건축물용도코드'),w:ix('건물번호판가로값'),h:ix('건물번호판세로값'),dong:ix('행정구역')};
+    if(ci.serial<0) throw new Error('건물번호판관리번호 열을 찾지 못했습니다.');
+    var rows=[], matched=0;
+    for(var i=hr+1;i<aoa.length;i++){
+        var r=aoa[i]||[], serial=String(r[ci.serial]||'').trim(); if(!serial)continue;
+        var key=reqEntranceKey(r[ci.ent]), pt=null;
+        if(key){ var p=reqMaps.entrc.get(key); if(p){ try{ var g=proj4('EPSG:5179','EPSG:4326',p); pt=[Number(g[1].toFixed(6)),Number(g[0].toFixed(6))]; }catch(e){ pt=null; } } }
+        if(pt)matched++;
+        rows.push({serial:serial,ent:String(r[ci.ent]||'').trim(),status:String(r[ci.status]||'').trim(),road:String(r[ci.road]||'').trim(),mn:String(r[ci.mn]||'').trim(),sn:String(r[ci.sn]||'').trim(),use:String(r[ci.use]||'').trim(),buse:String(r[ci.buse]||'').trim(),w:String(r[ci.w]||'').trim(),h:String(r[ci.h]||'').trim(),dong:String(r[ci.dong]||'').trim(),point:pt});
+    }
+    reqBuildingRows=rows;
+    return {total:rows.length,matched:matched,unmatched:rows.length-matched};
+}
+// 건물번호판 업로드 핸들러
+(function(){
+    var inp=document.getElementById('reqBuildingExcel'); if(!inp)return;
+    inp.addEventListener('change', async function(){
+        var st=document.getElementById('reqBuildingStatus'), det=document.getElementById('reqBuildingDetail');
+        var file=inp.files&&inp.files[0]; if(!file)return;
+        st.textContent='매칭 중...'; det.textContent='';
+        try{
+            var res=await reqMatchBuilding(file);
+            st.textContent='매칭 완료 ✓';
+            var rate=res.total?(res.matched/res.total*100).toFixed(1):'0';
+            det.textContent='건물번호판 '+res.total.toLocaleString()+'건 · 주출입구 매칭 '+res.matched.toLocaleString()+'건('+rate+'%) · 미매칭 '+res.unmatched.toLocaleString()+'건(다음 단계에서 지오코딩·기초구간 추정)';
+        }catch(e){ reqBuildingRows=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
     });
 })();
 </script>
