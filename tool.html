@@ -1084,6 +1084,12 @@ button{ margin-top:1px; margin-bottom:1px; }
     <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 신청 공간데이터(통파일)로 매칭합니다. 신청 통파일엔 주출입구·기초구간만 있고 시설물 '판' 레이어가 없어서: <b>건물번호판</b>=설치현황 출입구관리번호→신청 주출입구, <b>사물주소판</b>=사물주소 조회 엑셀 좌표, <b>도로명판·기초번호판·안내판</b>=일괄변경 엑셀(좌표 들어있음)로 매칭합니다. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 찍고 이름·점검내용에 <b>__위치불명확</b>/<b>__위치불명확카이스검색추천</b> 표시(후자는 앱에서 카이스 검색 안내).</div>
     <div class="req-row"><b>1단계.</b> 신청 공간데이터 통파일(zip) 올리기: <input type="file" id="reqSpatialZip" accept=".zip"> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
     <div class="req-detail" id="reqSpatialDetail"></div>
+    <div class="facility-task-heading" style="margin-top:8px;">다운로드 설정 <span style="font-weight:400;font-size:12px;color:#888;">· 전체로 다운로드해도 앱에서 읍면동 등 조건별로 나눠 쓸 수 있습니다</span></div>
+    <div class="req-row">읍면동 기준: <label><input type="radio" name="req2DongBasis" value="법정동" checked> 법정동</label> &nbsp; <label><input type="radio" name="req2DongBasis" value="행정동"> 행정동</label> <span style="font-size:12px;color:#888;">(신청 데이터는 법정동 읍면동 경계만 제공)</span></div>
+    <div class="req-row">다운로드 범위: <label><input type="radio" name="req2Scope" value="all" checked> 전체</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_merge"> 읍면동(동지역 전체)</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_detail"> 읍면동(동지역 상세)</label></div>
+    <div class="req-row" style="color:#c62828;font-size:12px;">읍면동별 다운로드 시 브라우저 창 상단의 '여러 파일 다운로드 허용'을 눌러주세요.</div>
+    <div class="req-row" style="font-size:12px;color:#888;">2번은 읍·면별로 나누고 '동'으로 끝나는 지역은 동전체 파일 하나로 묶습니다. 3번은 읍면동 이름별로 나눕니다.</div>
+    <div class="req-row">좌표: <label><input type="radio" name="req2CoordFilter" value="valid" checked> 좌표 정상 행만</label> &nbsp; <label><input type="radio" name="req2CoordFilter" value="all"> 미매칭/좌표 오류 포함 (좌표 0)</label></div>
     <div class="facility-task-heading" style="margin-top:10px;"><b>2단계.</b> 주소정보시설물 따로따로 불러오는 작업 (1단계 먼저)</div>
     <div class="installationDatasetControls">
       <button id="reqBuildingBtn" type="button">건물번호판 설치현황 불러오기</button>
@@ -14195,10 +14201,16 @@ var req2RoadFinal=null, req2BaseFinal=null, req2GuideFinal=null; // 도로명·�
 function req2Name(id, def){ var el=document.getElementById(id); var v=el&&el.value?el.value.trim():''; v=(v||def).replace(/[\\\/:*?"<>|]/g,'_'); return v; }
 // 다운로드 트리거(Blob)
 function req2Save(blob, fname){ var url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=fname; document.body.appendChild(a); a.click(); document.body.removeChild(a); setTimeout(function(){URL.revokeObjectURL(url);},2000); }
-// 행 배열 → 앱 18컬럼 CSV 다운로드(BOM+CRLF, 인덱스 재부여)
-function req2Csv(rows, fname){ if(!rows||!rows.length){ alert('먼저 매칭하세요.'); return; } var parts=['﻿', REQ_CSV_HEADERS.map(reqCsvCell).join(',')+'\r\n']; for(var i=0;i<rows.length;i++){ var r=rows[i].slice(); r[0]=i+1; parts.push(r.map(reqCsvCell).join(',')+'\r\n'); } req2Save(new Blob(parts,{type:'text/csv;charset=utf-8'}), fname+'.csv'); }
-// 행 배열 → 엑셀(xlsx) 다운로드
-function req2Xlsx(rows, fname){ if(!rows||!rows.length){ alert('먼저 매칭하세요.'); return; } if(typeof XLSX==='undefined'){ alert('엑셀 라이브러리 로드 실패'); return; } var aoa=[REQ_CSV_HEADERS.slice()]; for(var i=0;i<rows.length;i++){ var r=rows[i].slice(); r[0]=i+1; aoa.push(r); } var ws=XLSX.utils.aoa_to_sheet(aoa), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'data'); XLSX.writeFile(wb, fname+'.xlsx'); }
+// 라디오 설정값
+function req2Setting(name){ var el=document.querySelector('input[name="'+name+'"]:checked'); return el?el.value:''; }
+// 좌표 필터: 정상 행만 or 전체
+function req2Filter(rows){ if(req2Setting('req2CoordFilter')==='all')return rows.slice(); return rows.filter(function(r){ return Number(r[1])!==0||Number(r[2])!==0; }); }
+// 다운로드 범위별 그룹 [{suffix, rows}]
+function req2Scopes(rows){ var sc=req2Setting('req2Scope'); if(sc==='all'||!sc)return [{suffix:'', rows:rows}]; var merge=sc==='emd_merge', g={}, order=[]; rows.forEach(function(r){ var e=String(r[16]||'').trim()||'읍면동없음'; if(merge&&/동$/.test(e))e='동전체'; if(!g[e]){g[e]=[];order.push(e);} g[e].push(r); }); return order.map(function(k){ return {suffix:'_'+k, rows:g[k]}; }); }
+// 행 배열 → 앱 18컬럼 CSV 다운로드 (좌표필터·범위 반영, 인덱스 재부여)
+function req2Csv(rows, fname){ if(!rows||!rows.length){ alert('먼저 매칭하세요.'); return; } rows=req2Filter(rows); if(!rows.length){ alert('내려받을 행이 없습니다. (좌표 정상 행만 설정인데 매칭된 좌표가 없음)'); return; } req2Scopes(rows).forEach(function(s){ var parts=['﻿', REQ_CSV_HEADERS.map(reqCsvCell).join(',')+'\r\n']; for(var i=0;i<s.rows.length;i++){ var r=s.rows[i].slice(); r[0]=i+1; parts.push(r.map(reqCsvCell).join(',')+'\r\n'); } req2Save(new Blob(parts,{type:'text/csv;charset=utf-8'}), fname+s.suffix+'.csv'); }); }
+// 행 배열 → 엑셀(xlsx) 다운로드 (좌표필터·범위 반영)
+function req2Xlsx(rows, fname){ if(!rows||!rows.length){ alert('먼저 매칭하세요.'); return; } if(typeof XLSX==='undefined'){ alert('엑셀 라이브러리 로드 실패'); return; } rows=req2Filter(rows); if(!rows.length){ alert('내려받을 행이 없습니다. (좌표 정상 행만 설정인데 매칭된 좌표가 없음)'); return; } req2Scopes(rows).forEach(function(s){ var aoa=[REQ_CSV_HEADERS.slice()]; for(var i=0;i<s.rows.length;i++){ var r=s.rows[i].slice(); r[0]=i+1; aoa.push(r); } var ws=XLSX.utils.aoa_to_sheet(aoa), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'data'); XLSX.writeFile(wb, fname+s.suffix+'.xlsx'); }); }
 // 종류별 다운로드 버튼 1쌍 활성/비활성 + 클릭 연결
 function req2Bind(csvId, xlsxId, nameId, getter, def){ var c=document.getElementById(csvId), x=document.getElementById(xlsxId); if(c&&!c._bound){ c._bound=1; c.addEventListener('click', function(){ req2Csv(getter(), req2Name(nameId, def)); }); } if(x&&!x._bound){ x._bound=1; x.addEventListener('click', function(){ req2Xlsx(getter(), req2Name(nameId, def)); }); } var n=getter()?getter().length:0; if(c)c.disabled=!n; if(x)x.disabled=!n; }
 // 종류별 '저장내용: N건' 스팬 갱신
