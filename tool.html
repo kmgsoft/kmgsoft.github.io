@@ -814,6 +814,7 @@ th,td{ border:1px solid var(--kmg-line); padding:8px 10px; text-align:left; whit
 .req2-popup-title{ margin:0 0 14px; font-size:18px; }
 .req2-popup-btn{ display:block; width:100%; text-align:left; margin:6px 0; padding:10px 14px; border:1px solid #d7deea; border-radius:8px; background:#f5f7fa; cursor:pointer; font-size:14px; }
 .req2-popup-btn:hover{ background:#e3f2fd; }
+.req2-popup-btn.loaded{ background:#2e7d32; color:#fff; border-color:#2e7d32; }
 th{ background:#eef2f6; font-weight:700; color:var(--kmg-sub); position:sticky; top:0; }
 tr:nth-child(even) td{ background:#fafbfc; }
 /* 인포/다이얼로그 카드화 (오버레이는 반투명 배경, 패널은 카드) */
@@ -14176,13 +14177,14 @@ async function reqObjRun(){
         var msg='사물주소판 '+res.total.toLocaleString()+'건 · 조회좌표 '+res.q+'건 · 기초구간 '+res.sec+'건(카이스검색추천)';
         if(res.none)msg+=' · 좌표못찾음 '+res.none+'건(0,0)';
         det.textContent=msg;
+        if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', msg+' — 매칭 완료', true);
         if(typeof reqUpdateDownload==='function')reqUpdateDownload();
     }catch(e){ reqObjectFinal=null; det.textContent='⚠ '+e.message; }
 }
 (function(){
     var ei=document.getElementById('reqObjExcel'), qi=document.getElementById('reqObjQuery');
-    if(ei)ei.addEventListener('change', function(){ var f=ei.files&&ei.files[0]; var s=document.getElementById('reqObjStatus'); if(!f)return; reqObjInstallFile=f; s.textContent='올림 ✓'; reqObjRun(); });
-    if(qi)qi.addEventListener('change', async function(){ var f=qi.files&&qi.files[0]; var s=document.getElementById('reqObjQStatus'); if(!f)return; s.textContent='읽는 중...'; try{ reqObjQueryMap=await reqLoadObjQuery(f); s.textContent='올림 ✓ ('+reqObjQueryMap.size.toLocaleString()+'건)'; reqObjRun(); }catch(e){ reqObjQueryMap=null; s.textContent='실패'; document.getElementById('reqObjDetail').textContent='⚠ '+e.message; } });
+    if(ei)ei.addEventListener('change', function(){ var f=ei.files&&ei.files[0]; if(!f)return; reqObjInstallFile=f; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjExcel', '사물주소판 설치현황을 불러왔습니다. 「사물주소 조회 엑셀」도 불러오면 매칭합니다.', true); reqObjRun(); });
+    if(qi)qi.addEventListener('change', async function(){ var f=qi.files&&qi.files[0]; if(!f)return; try{ reqObjQueryMap=await reqLoadObjQuery(f); if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', '사물주소 조회 엑셀을 불러왔습니다(좌표 '+reqObjQueryMap.size.toLocaleString()+'건).', true); reqObjRun(); }catch(e){ reqObjQueryMap=null; var d=document.getElementById('reqObjDetail'); if(d)d.textContent='⚠ '+e.message; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery','⚠ '+e.message,false); } });
 })();
 // ===== 통합 CSV 다운로드 (건물번호판 + 사물주소판, 앱 18컬럼 형식) =====
 var REQ_CSV_HEADERS=['인덱스','위도','경도','순번','일련번호','name','설치상태','조사여부','도로명주소','사용대상(건판은형식)','설치시설물','포인트색(시설물구분)','가로','세로','도로명판뒷면','도로명판방향','읍면동','점검내용'];
@@ -14265,11 +14267,14 @@ function req2BindChange(inputId, statusId, detailId, type, setter){
 })();
 // ===== 시설물별 '불러오기' 버튼 → 매칭방법 선택 팝업 (①과 같은 흐름, 신청에서 되는 것만) =====
 function req2ClosePopup(){ var p=document.getElementById('req2Popup'); if(p)p.hidden=true; }
-// title + items([{label,inputId} 또는 {head:'섹션명'}]) + note 로 팝업 열기
+// title + items([{label,inputId} 또는 {head:'섹션명'}]) + note 로 팝업 열기. ①처럼 버튼 눌러도 안 닫힘(닫기만)
 function req2OpenPopup(title, items, note){ var p=document.getElementById('req2Popup'), t=document.getElementById('req2PopupTitle'), b=document.getElementById('req2PopupBody'); if(!p||!t||!b)return; t.textContent=title; b.innerHTML='';
     if(note){ var nd=document.createElement('p'); nd.style.cssText='font-size:12.5px;color:#888;margin:0 0 8px'; nd.textContent=note; b.appendChild(nd); }
-    items.forEach(function(it){ if(it.head){ var hh=document.createElement('div'); hh.style.cssText='font-weight:700;margin:12px 0 4px;font-size:14px;color:#1565c0'; hh.textContent=it.head; b.appendChild(hh); return; } var btn=document.createElement('button'); btn.type='button'; btn.className='req2-popup-btn'; btn.textContent=it.label; btn.addEventListener('click', function(){ req2ClosePopup(); var inp=document.getElementById(it.inputId); if(inp)inp.click(); }); b.appendChild(btn); });
+    items.forEach(function(it){ if(it.head){ var hh=document.createElement('div'); hh.style.cssText='font-weight:700;margin:12px 0 4px;font-size:14px;color:#1565c0'; hh.textContent=it.head; b.appendChild(hh); return; } var btn=document.createElement('button'); btn.type='button'; btn.className='req2-popup-btn'; btn.id='req2pb_'+it.inputId; btn.textContent=it.label; btn.addEventListener('click', function(){ var inp=document.getElementById(it.inputId); if(inp)inp.click(); }); b.appendChild(btn); });
+    var msg=document.createElement('p'); msg.id='req2PopupMsg'; msg.style.cssText='margin:10px 0 0;font-weight:700;color:#1565c0;'; b.appendChild(msg);
     p.hidden=false; }
+// 팝업 열려있으면 안내문구 갱신 + 해당 버튼 초록불. green=완료표시
+function req2PopupStatus(inputId, msg, green){ var m=document.getElementById('req2PopupMsg'); if(m)m.textContent=msg||''; if(green){ var bt=document.getElementById('req2pb_'+inputId); if(bt)bt.classList.add('loaded'); } }
 (function(){
     var bld=document.getElementById('reqBuildingBtn'); if(bld)bld.addEventListener('click', function(){ var i=document.getElementById('reqBuildingExcel'); if(i)i.click(); }); // 건물은 한 방법뿐이라 바로
     var road=document.getElementById('reqRoadBtn'); if(road)road.addEventListener('click', function(){ req2OpenPopup('도로명판 매칭 방법 선택하기', [
@@ -14352,8 +14357,8 @@ async function req2InstallLoad(file, key){
 (function(){
     var detById={road_gen:'reqRoadDetail',road_planned:'reqRoadDetail',road_side:'reqRoadDetail',base:'reqBaseDetail',guide:'reqGuideDetail'};
     var vlabel={road_gen:'일반도로명판',road_planned:'예고용도로명판',road_side:'이면도로명판',base:'기초번호판',guide:'주소정보안내판'};
-    function bindCoord(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var f=inp.files&&inp.files[0]; inp.value=''; if(!f)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 일괄변경 읽는 중...'; try{ var n=await req2CoordLoad(f,key); if(det)det.textContent=vlabel[key]+' 일괄변경 좌표 '+n.toLocaleString()+'건 읽음. 이제 설치현황을 불러오세요.'; }catch(e){ if(det)det.textContent='⚠ '+e.message; } }); }
-    function bindInstall(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var f=inp.files&&inp.files[0]; inp.value=''; if(!f)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 설치현황 매칭 중...'; try{ if(!req2Coord[key]||!req2Coord[key].size){ if(det)det.textContent='⚠ 먼저 '+vlabel[key]+' 일괄변경(좌표)을 불러오세요.'; return; } var res=await req2InstallLoad(f,key); if(det)det.textContent=vlabel[key]+' '+res.rows.toLocaleString()+'건 · 좌표매칭 '+res.okXY.toLocaleString()+'건'+(res.okXY<res.rows?(' · 미매칭 '+(res.rows-res.okXY)+'건'):''); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e){ if(det)det.textContent='⚠ '+e.message; } }); }
+    function bindCoord(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var f=inp.files&&inp.files[0]; inp.value=''; if(!f)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 일괄변경 읽는 중...'; try{ var n=await req2CoordLoad(f,key); var m=vlabel[key]+' 일괄변경 엑셀을 불러왔습니다(좌표 '+n.toLocaleString()+'건). 아래 「'+vlabel[key]+' 설치현황 불러오기 및 매칭」을 눌러 설치현황 엑셀을 선택하세요.'; if(det)det.textContent=m; req2PopupStatus(inputId, m, true); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }); }
+    function bindInstall(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var f=inp.files&&inp.files[0]; inp.value=''; if(!f)return; var det=document.getElementById(detById[key]); if(!req2Coord[key]||!req2Coord[key].size){ var w='⚠ 먼저 '+vlabel[key]+' 일괄변경(좌표)을 불러오세요.'; if(det)det.textContent=w; req2PopupStatus(inputId, w, false); return; } if(det)det.textContent=vlabel[key]+' 설치현황 매칭 중...'; try{ var res=await req2InstallLoad(f,key); var m=vlabel[key]+' '+res.rows.toLocaleString()+'건 · 좌표매칭 '+res.okXY.toLocaleString()+'건'+(res.okXY<res.rows?(' · 미매칭 '+(res.rows-res.okXY)+'건'):'')+' — 매칭 완료'; if(det)det.textContent=m; req2PopupStatus(inputId, m, true); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }); }
     bindCoord('reqRoadGenChange','road_gen'); bindInstall('reqRoadGenInstall','road_gen');
     bindCoord('reqRoadPlannedChange','road_planned'); bindInstall('reqRoadPlannedInstall','road_planned');
     bindCoord('reqRoadSideChange','road_side'); bindInstall('reqRoadSideInstall','road_side');
