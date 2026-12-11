@@ -1133,7 +1133,7 @@ button{ margin-top:1px; margin-bottom:1px; }
     </div>
     <div class="req-detail" id="reqObjDetail"></div>
     <div id="reqObjQStatus" style="font-size:12px;color:#888;margin:2px 0;"></div>
-    <div class="req-row" style="margin-top:10px;"><b>전체 통합:</b> <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <button id="reqDownloadXlsxBtn" type="button" disabled>전체 통합 엑셀 다운로드</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
+    <div class="req-row" style="margin-top:10px;"><b>전체 통합:</b> <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <button id="reqDownloadXlsxBtn" type="button" disabled>전체 통합 엑셀 다운로드</button> <button id="reqAggBtn" type="button">주소정보시설물 합본 다운로드(선택)</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
     <div class="facility-task-heading" style="margin-top:12px;">편집본 불러오기 <span style="font-weight:400;font-size:12px;color:#888;">· 시설물 내용을 따로 편집한 엑셀을 불러와 앱 CSV로 다운로드 (다운로드 설정 적용)</span></div>
     <div class="installationDatasetControls">
       <button id="reqEditBtn" type="button">엑셀 불러오기</button>
@@ -14246,6 +14246,21 @@ function reqDownloadCsv(){
 (function(){ var b=document.getElementById('reqDownloadBtn'); if(b)b.addEventListener('click',reqDownloadCsv); })();
 // 전체 통합 엑셀
 (function(){ var dx=document.getElementById('reqDownloadXlsxBtn'); if(dx)dx.addEventListener('click', function(){ var rows=[]; [reqBuildingFinal,reqObjectFinal,req2RoadFinal,req2BaseFinal,req2GuideFinal].forEach(function(a){ if(a)rows=rows.concat(a); }); req2Xlsx(rows, req2Name('reqAllName','신청매칭_전체')); }); })();
+// 합본 다운로드 선택창 (①과 동일: 시설물 토글 선택 → 합본 엑셀/CSV)
+function req2OpenAggPopup(){
+    var p=document.getElementById('req2Popup'), t=document.getElementById('req2PopupTitle'), b=document.getElementById('req2PopupBody'); if(!p||!t||!b)return;
+    t.textContent='주소정보시설물 합본 다운로드'; b.innerHTML='';
+    var note=document.createElement('p'); note.style.cssText='font-size:12.5px;color:#888;margin:0 0 8px'; note.textContent='합치실 시설물을 클릭해 선택(초록불)하세요. 자료 없는 건 비활성. 다운로드 설정(좌표·읍면동별)이 그대로 적용됩니다.'; b.appendChild(note);
+    var facs=[['건물번호판',function(){return reqBuildingFinal;}],['도로명판',function(){return req2RoadFinal;}],['기초번호판',function(){return req2BaseFinal;}],['주소정보안내판',function(){return req2GuideFinal;}],['사물주소판',function(){return reqObjectFinal;}]];
+    var sel={};
+    facs.forEach(function(f){ var rows=f[1](), n=rows?rows.length:0, btn=document.createElement('button'); btn.type='button'; btn.className='req2-popup-btn'; btn.textContent=f[0]+(n?(' ('+n.toLocaleString()+'건)'):' (자료없음)'); if(!n){ btn.disabled=true; } else { sel[f[0]]=true; btn.classList.add('loaded'); btn.addEventListener('click', function(){ if(sel[f[0]]){ sel[f[0]]=false; btn.classList.remove('loaded'); } else { sel[f[0]]=true; btn.classList.add('loaded'); } }); } b.appendChild(btn); });
+    var nameWrap=document.createElement('div'); nameWrap.style.cssText='margin:10px 0'; nameWrap.innerHTML='합본 파일명: <input type="text" id="reqAggName" placeholder="주소정보시설물_합본" style="padding:2px 6px">'; b.appendChild(nameWrap);
+    function gather(){ var rows=[]; facs.forEach(function(f){ if(sel[f[0]]){ var r=f[1](); if(r)rows=rows.concat(r); } }); return rows; }
+    var dlCsv=document.createElement('button'); dlCsv.type='button'; dlCsv.className='req2-popup-btn'; dlCsv.textContent='합본 CSV로 다운로드'; dlCsv.addEventListener('click', function(){ var rows=gather(); if(!rows.length){ alert('선택한 시설물이 없습니다.'); return; } req2Csv(rows, req2Name('reqAggName','주소정보시설물_합본')); }); b.appendChild(dlCsv);
+    var dlXlsx=document.createElement('button'); dlXlsx.type='button'; dlXlsx.className='req2-popup-btn'; dlXlsx.textContent='합본 엑셀로 다운로드'; dlXlsx.addEventListener('click', function(){ var rows=gather(); if(!rows.length){ alert('선택한 시설물이 없습니다.'); return; } req2Xlsx(rows, req2Name('reqAggName','주소정보시설물_합본')); }); b.appendChild(dlXlsx);
+    p.hidden=false;
+}
+(function(){ var a=document.getElementById('reqAggBtn'); if(a)a.addEventListener('click', req2OpenAggPopup); })();
 // 공간데이터 불러오기 버튼 → 숨은 zip 입력
 (function(){ var sb=document.getElementById('reqSpatialBtn'); if(sb)sb.addEventListener('click', function(){ var i=document.getElementById('reqSpatialZip'); if(i)i.click(); }); })();
 // 편집본 엑셀(앱 18컬럼) 불러와 CSV로 재출력
