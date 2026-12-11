@@ -1411,18 +1411,6 @@ button{ margin-top:1px; margin-bottom:1px; }
                 <button id="roadNameplateSideStreetMatchButton" type="button">이면도로명판 설치현황 불러오기 및 매칭</button>
                 <span class="road-nameplate-import-label">설치현황 엑셀</span>
             </div>
-            <p class="kmg-dialog-note" style="margin-top:8px;color:#1565c0">명예도로명판: MAP 공간데이터를 올려놨으면 아래 「설치현황 불러오기 및 매칭」만 누르면 공간데이터에서 좌표를 자동으로 가져옵니다. 공간데이터가 없으면 명예 일괄변경(좌표) 엑셀을 먼저 불러오세요. 여러 개로 쪼갰으면 한꺼번에 선택하면 합쳐집니다.</p>
-            <div class="road-nameplate-method-option">
-                <button id="m1HonorChangeBtn" type="button">명예도로명판 일괄변경 불러오기</button>
-                <span id="m1HonorCoordAvailability" class="road-nameplate-coordinate-availability" aria-live="polite"></span>
-                <span class="road-nameplate-import-label">일괄변경 엑셀</span>
-            </div>
-            <div class="road-nameplate-method-option">
-                <button id="m1HonorInstallBtn" type="button">명예도로명판 설치현황 불러오기 및 매칭</button>
-                <span class="road-nameplate-import-label">설치현황 엑셀</span>
-            </div>
-            <input type="file" id="m1HonorChangeInput" accept=".xlsx,.xls" multiple hidden>
-            <input type="file" id="m1HonorInstallInput" accept=".xlsx,.xls" multiple hidden>
             <button id="roadNameplateMethodCloseButton" type="button">닫기</button>
         </div>
     </div>
@@ -3708,7 +3696,6 @@ button{ margin-top:1px; margin-bottom:1px; }
         var aggregateSelectedFacilityKeys = Object.create(null);
         var roadNameplateRows = [];
         var plannedRoadNameplateRows = [];
-        var honorRoadNameplateRows = []; var m1HonorCoord = new Map(); // 명예도로명판(공간데이터 없음, 일괄변경+설치현황 전용 별도 처리)
         var buildingNumberSelectedFile = null;
         var roadNameplateSelectedFile = null;
         var buildingNumberLargeInputConfirmedFile = null;
@@ -6248,21 +6235,8 @@ button{ margin-top:1px; margin-bottom:1px; }
         function getAllRoadNameplateRows() {
             return roadNameplateRows
                 .concat(plannedRoadNameplateRows)
-                .concat(sideStreetRoadNameplateRows)
-                .concat(honorRoadNameplateRows);
+                .concat(sideStreetRoadNameplateRows);
         }
-        // 명예도로명판 일괄변경(좌표) 여러 파일 → 좌표맵 누적 (공간데이터 없음 전용)
-        async function m1HonorLoadCoord(files){ var n=0; for(var f=0;f<files.length;f++){ var aoa=await reqReadAoa(files[f]); var hr=reqFindHeaderRow(aoa,'X좌표 값'); if(hr<0)hr=reqFindHeaderRow(aoa,'주소정보시설 관리번호'); if(hr<0)throw new Error('일괄변경 엑셀이 아닙니다(X좌표 값 열 없음).'); var H=(aoa[hr]||[]).map(function(x){return String(x).trim();}); var si=req2Col(H,['주소정보시설 관리번호','주소정보시설관리번호','시설물 관리번호']), xi=req2Col(H,['X좌표 값','X좌표값','X좌표']), yi=req2Col(H,['Y좌표 값','Y좌표값','Y좌표']); if(si<0||xi<0||yi<0)throw new Error('관리번호·X·Y좌표 열을 찾지 못했습니다.'); for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var s=String(r[si]||'').trim(); var x=parseFloat(r[xi]),y=parseFloat(r[yi]); if(s&&isFinite(x)&&isFinite(y)&&x&&y){ if(!m1HonorCoord.has(s))n++; m1HonorCoord.set(s,[x,y]); } } } return n; }
-        // 명예도로명판 설치현황 여러 파일 → 18컬럼 행(좌표맵 매칭). 명예 양식(한글도로명만)
-        async function m1HonorLoadInstall(files){ var aoa=await reqReadAoaMerged(files,'한글도로명'); var hr=reqFindHeaderRow(aoa,'한글도로명'); if(hr<1)hr=reqFindHeaderRow(aoa,'주소정보시설관리번호'); if(hr<1)throw new Error('명예도로명판 설치현황 엑셀이 아닙니다.'); var H=reqCombineHeader(aoa,hr), ix=function(cs){return req2Col(H,cs);}; var ciSer=ix(['주소정보시설관리번호']), ciSeq=ix(['No']), ciSt=ix(['설치상태코드명','설치상태코드','설치상태']), ciW=ix(['주소정보시설가로값','가로값','가로']), ciH=ix(['주소정보시설세로값','세로값','세로']); var hr2=ix(['한글도로명']), hdir=ix(['명예도로명판방향코드명','명예도로명판방향코드','도로명판방향코드명','도로명판방향코드']), hu=ix(['주소정보시설사용대상코드명','주소정보시설사용대상코드','사용대상']), hf=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']); if(ciSer<0)throw new Error('주소정보시설관리번호 열을 찾지 못했습니다.'); var rows=[], okXY=0; for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var ser=String(r[ciSer]||'').trim(); if(!ser)continue; var c=m1HonorCoord.get(ser), pt=[0,0], p5179=null; if(c){p5179=c;pt=reqToWgs(c);okXY++;} var st=T_(r[ciSt]), seq=String(r[ciSeq]||'').trim(), front=T_(r[hr2]), use=T_(r[hu]), fac=T_(r[hf]), dir=T_(r[hdir]); var name='명예도로명판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st; rows.push([rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,'명예도로명판',NUM_(r[ciW]),NUM_(r[ciH]),'없음',dir,'','점검전']); } honorRoadNameplateRows=rows; return {rows:rows.length, okXY:okXY}; }
-        // MAP 통zip에 들어온 명예도로명판 공간데이터(VBL_KAFF_HNRD_NMPL) DBF에서 관리번호→GRS80좌표 추출(일괄변경 없이)
-        async function m1HonorLoadSpatialCoord(){ var records=(spatialLayerCache['honorary-road-nameplate']||[]).filter(function(r){ return r.success && r.sourceFile && r.outerEntry && r.components && r.components.dbf; }); var added=0; for(var k=0;k<records.length;k++){ var rec=records[k]; try{ var nested=Number.isFinite(rec.outerEntry.localHeaderOffset)?await retrySpatialOperation(function(){return readSpatialZipEntryBlob(rec.sourceFile, rec.outerEntry);}):rec.sourceFile; var dbfBlob=await retrySpatialOperation(function(){return readSpatialZipEntryBlob(nested, rec.components.dbf);}); var buf=await dbfBlob.arrayBuffer(); var rows=reqParseDbf(buf); for(var i=0;i<rows.length;i++){ var o=rows[i]; var ser=String(o.AIF_MGNO||o.RDFC_MGNO||'').replace(/\u0000/g,'').trim(); var x=parseFloat(String(o.GRS80_XCRD||o.XCRD_VL||'').replace(/\u0000/g,'')), y=parseFloat(String(o.GRS80_YCRD||o.YCRD_VL||'').replace(/\u0000/g,'')); if(ser&&isFinite(x)&&isFinite(y)&&x&&y){ if(!m1HonorCoord.has(ser))added++; m1HonorCoord.set(ser,[x,y]); } } }catch(e){ /* 한 레코드 실패해도 계속 */ } } return added; }
-        (function(){ var cb=document.getElementById('m1HonorChangeBtn'), ib=document.getElementById('m1HonorInstallBtn'), ci=document.getElementById('m1HonorChangeInput'), ii=document.getElementById('m1HonorInstallInput'), av=document.getElementById('m1HonorCoordAvailability'); if(!cb)return;
-            cb.addEventListener('click', function(){ ci.value=''; ci.click(); });
-            ib.addEventListener('click', async function(){ if(!m1HonorCoord.size){ try{ var sn=await m1HonorLoadSpatialCoord(); if(sn&&av)av.textContent='공간데이터에서 좌표 '+sn.toLocaleString()+'건'; }catch(e){} } if(!m1HonorCoord.size){ if(av)av.textContent='⚠ 먼저 MAP 공간데이터(명예 레이어)나 명예 일괄변경(좌표)을 불러오세요'; return; } ii.value=''; ii.click(); });
-            ci.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(ci.files||[]); if(!fs.length)return; try{ var n=await m1HonorLoadCoord(fs); if(av)av.textContent='좌표 '+n.toLocaleString()+'건'+(fs.length>1?(' ('+fs.length+'개 합침)'):''); }catch(e){ if(av)av.textContent='⚠ '+e.message; } });
-            ii.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(ii.files||[]); if(!fs.length)return; try{ var res=await m1HonorLoadInstall(fs); try{ renderRoadNameplatePreview(getSelectedRoadNameplateDownloadRows()); }catch(e){} try{ updateRoadNameplateDownloadControls(); }catch(e){} alert('명예도로명판 '+res.rows+'건 매칭(좌표 '+res.okXY+'건). 도로명판 리스트에 합쳐졌습니다.'); }catch(e){ alert('⚠ '+e.message); } });
-        })();
 
         function updateInstallationDownloadModeControls() {
             var modeInputs = document.querySelectorAll('input[name="buildingNumberDownloadMode"]');
@@ -14371,7 +14345,7 @@ async function reqAllLoad(files){
         if(/건물번호판/.test(n)){ if(!reqMaps){ log.push(n+': 공간데이터 먼저'); continue; } await reqMatchBuilding(f); log.push('건물번호판 ✓'); }
         else if(/사물/.test(n)&&/조회/.test(n)){ reqObjQueryMap=await reqLoadObjQuery(f); log.push('사물 조회 ✓'); }
         else if(/사물/.test(n)){ reqObjInstallFile=f; log.push('사물 설치현황 ✓'); }
-        else if(/도로명판|기초번호판|안내판/.test(n)){ var key=/기초번호판/.test(n)?'base':/안내판/.test(n)?'guide':(/명예/.test(n)?'road_honor':/예고/.test(n)?'road_planned':/이면/.test(n)?'road_side':'road_gen'); if(/일괄변경/.test(n)){ await req2CoordLoad(f,key); log.push(n.slice(0,10)+' 좌표 ✓'); } else { if(!reqCoordHas(key)){ log.push(n.slice(0,10)+': 일괄변경 먼저 필요'); continue; } await req2InstallLoad(f,key); log.push(n.slice(0,10)+' 매칭 ✓'); } }
+        else if(/도로명판|기초번호판|안내판/.test(n)){ var key=/기초번호판/.test(n)?'base':/안내판/.test(n)?'guide':(/예고/.test(n)?'road_planned':/이면/.test(n)?'road_side':'road_gen'); if(/일괄변경/.test(n)){ await req2CoordLoad(f,key); log.push(n.slice(0,10)+' 좌표 ✓'); } else { if(!reqCoordHas(key)){ log.push(n.slice(0,10)+': 일괄변경 먼저 필요'); continue; } await req2InstallLoad(f,key); log.push(n.slice(0,10)+' 매칭 ✓'); } }
         else log.push(n+': 종류 모름(건너뜀)');
     }catch(e){ log.push(n+': 오류 '+e.message); } }
     if(reqObjInstallFile&&reqObjQueryMap)await reqObjRun();
