@@ -14512,7 +14512,7 @@ var m1SpatialFile=null, m1Maps=null; // ①번이 불러온 공간데이터 통�
 // 통파일에서 기초구간·도로구간·읍면동 맵 1회 구성(캐시)
 async function m1EnsureMaps(){ if(m1Maps)return m1Maps; if(!m1SpatialFile)return null; try{ m1Maps=await reqBuildMaps(m1SpatialFile); }catch(e){ m1Maps=null; } return m1Maps; }
 // 도로명주소 문자열 → {road, main} (예 '가곡1길 9-0' → 가곡1길 / 9)
-function m1ParseAddr(s){ s=String(s||'').trim(); if(!s||s==='없음')return null; var p=s.split(/\s+/); if(p.length<2)return null; var last=p[p.length-1], road=p.slice(0,p.length-1).join(' '), main=last.split('-')[0]; if(!/^\d+$/.test(main))return null; return {road:road, main:main}; }
+function m1ParseAddr(s){ s=String(s||'').trim(); if(!s||s==='없음')return null; var p=s.split(/\s+/); if(p.length<2)return null; var last=p[p.length-1], road=p.slice(0,p.length-1).join(' '), seg=last.split('-'), main=seg[0], sub=seg[1]||'0'; if(!/^\d+$/.test(main))return null; return {road:road, main:main, sub:sub}; }
 // 좌표0 행 보완: 건물=지오코딩(__위치불명확)→기초구간(__위치불명확카이스검색추천), 사물=기초구간. 바뀐 수 반환
 async function m1FillMissing(rows, kind){
     if(!rows||!rows.length)return 0;
@@ -14521,7 +14521,9 @@ async function m1FillMissing(rows, kind){
     if(!un.length)return 0;
     var maps=await m1EnsureMaps(), sigName=(maps&&maps.sigName)||'', changed=0, allowGeo=isBld && un.length<=REQ_GEOCODE_CAP;
     for(var u=0;u<un.length;u++){ var row=un[u], pa=m1ParseAddr(row[8]), wgs=null, p5179=null, flag='';
-        if(allowGeo && pa){ var ll=await reqGeocode((sigName?sigName+' ':'')+pa.road+' '+pa.main); if(ll){ wgs=ll; flag=REQ_FLAG_UNCLEAR; try{ p5179=proj4('EPSG:4326','EPSG:5179',[ll[1],ll[0]]); }catch(e){} } await new Promise(function(res){setTimeout(res,120);}); }
+        if(isBld && pa && maps){ var bc=reqBuildCentroid(pa.road,pa.main,pa.sub,maps); if(bc){ p5179=bc.c; wgs=reqToWgs(bc.c); flag=REQ_FLAG_OFFSET; } }
+        if(isBld && !wgs && pa && maps){ var gc=reqGroupCentroid(pa.road,pa.main,maps); if(gc){ p5179=gc.c; wgs=reqToWgs(gc.c); flag=REQ_FLAG_OFFSET; } }
+        if(!wgs && allowGeo && pa){ var ll=await reqGeocode((sigName?sigName+' ':'')+pa.road+' '+pa.main); if(ll){ wgs=ll; flag=REQ_FLAG_OFFSET; try{ p5179=proj4('EPSG:4326','EPSG:5179',[ll[1],ll[0]]); }catch(e){} } await new Promise(function(res){setTimeout(res,120);}); }
         if(!wgs && pa && maps){ var e=reqEstimateSection(pa.road,pa.main,maps); if(e){ p5179=e; wgs=reqToWgs(e); } flag=REQ_FLAG_KAIS; }
         if(!wgs) flag=REQ_FLAG_KAIS;
         if(wgs){ row[1]=wgs[0]; row[2]=wgs[1]; if(!String(row[16]||'').trim()){ var emd=reqEmdName(p5179,maps); if(emd)row[16]=emd; } }
