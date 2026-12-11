@@ -1082,16 +1082,29 @@ button{ margin-top:1px; margin-bottom:1px; }
     <details id="modeRequestSpatial" class="mode-block">
     <summary class="mode-summary">② 승인(신청) 공간데이터로 매칭 — 주소기반산업지원서비스에서 승인받아 받은 자료 (건물번호판·사물주소판 일부는 위치 부정확할 수 있음)</summary>
     <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 신청 공간데이터(통파일)로 매칭합니다. 신청 통파일엔 주출입구·기초구간만 있고 시설물 '판' 레이어가 없어서: <b>건물번호판</b>=설치현황 출입구관리번호→신청 주출입구, <b>사물주소판</b>=사물주소 조회 엑셀 좌표, <b>도로명판·기초번호판·안내판</b>=일괄변경 엑셀(좌표 들어있음)로 매칭합니다. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 찍고 이름·점검내용에 <b>__위치불명확</b>/<b>__위치불명확카이스검색추천</b> 표시(후자는 앱에서 카이스 검색 안내).</div>
-    <div class="req-row"><b>1단계.</b> <button id="reqSpatialBtn" type="button">공간데이터 불러오기</button> <span style="color:#555;">신청 공간데이터(MAP) 전체 압축 통파일(zip)</span> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
-    <input type="file" id="reqSpatialZip" accept=".zip" hidden>
-    <div class="req-detail" id="reqSpatialDetail"></div>
-    <div class="facility-task-heading" style="margin-top:8px;">다운로드 설정 <span style="font-weight:400;font-size:12px;color:#888;">· 전체로 다운로드해도 앱에서 읍면동 등 조건별로 나눠 쓸 수 있습니다</span></div>
+    <div id="reqDownloadBrowserNote" style="font-size:12px;color:#888;margin:4px 0;">PC Chrome·Edge 권장 · 브라우저 기본 다운로드 위치로 저장</div>
+    <div class="facility-task-heading">다운로드 설정 <span style="font-weight:400;font-size:12px;color:#888;">· 전체로 다운로드해도 앱에서 읍면동 등 조건별로 나눠 쓸 수 있습니다</span></div>
     <div class="req-row">읍면동 기준: <label><input type="radio" name="req2DongBasis" value="법정동" checked> 법정동</label> &nbsp; <label><input type="radio" name="req2DongBasis" value="행정동"> 행정동</label> <span style="font-size:12px;color:#888;">(신청 데이터는 법정동 읍면동 경계만 제공)</span></div>
     <div class="req-row">다운로드 범위: <label><input type="radio" name="req2Scope" value="all" checked> 전체</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_merge"> 읍면동(동지역 전체)</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_detail"> 읍면동(동지역 상세)</label></div>
     <div class="req-row" style="color:#c62828;font-size:12px;">읍면동별 다운로드 시 브라우저 창 상단의 '여러 파일 다운로드 허용'을 눌러주세요.</div>
     <div class="req-row" style="font-size:12px;color:#888;">2번은 읍·면별로 나누고 '동'으로 끝나는 지역은 동전체 파일 하나로 묶습니다. 3번은 읍면동 이름별로 나눕니다.</div>
-    <div class="req-row">좌표: <label><input type="radio" name="req2CoordFilter" value="valid" checked> 좌표 정상 행만</label> &nbsp; <label><input type="radio" name="req2CoordFilter" value="all"> 미매칭/좌표 오류 포함 (좌표 0)</label></div>
-    <div class="facility-task-heading" style="margin-top:10px;"><b>2단계.</b> 주소정보시설물 따로따로 불러오는 작업 (1단계 먼저)</div>
+    <div class="req-row" id="req2CoordFilterRow" style="opacity:.5;">좌표: <label><input type="radio" name="req2CoordFilter" value="valid" checked disabled> 좌표 정상 행만</label> &nbsp; <label><input type="radio" name="req2CoordFilter" value="all" disabled> 미매칭/좌표 오류 포함 (좌표 0)</label></div>
+    <hr class="kmg-sep">
+    <div id="reqSpatialControls"><button id="reqSpatialBtn" type="button">공간데이터 불러오기</button> <span style="color:#555;">신청 공간데이터(MAP) 전체 압축 통파일(zip)</span> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
+    <input type="file" id="reqSpatialZip" accept=".zip" hidden>
+    <div class="req-detail" id="reqSpatialDetail"></div>
+    <details id="reqSectionDl"><summary>기초구간·도로구간 개별 다운로드 (신청 통파일 안의 기초구간·도로구간을 따로 받을 때. 보통 앱이 통파일을 바로 불러오므로 필요시만)</summary>
+      <div class="req-row" style="padding-left:10px;">기초구간 파일명: <input id="reqBasicSecName" type="text" placeholder="기초구간" autocomplete="off"> <button id="reqBasicSecCsv" type="button" disabled>기초구간 CSV 다운로드</button> <span id="reqBasicSecStatus" style="font-size:12px;color:#888;">공간데이터를 불러오면 사용할 수 있습니다.</span></div>
+      <div class="req-row" style="padding-left:10px;">도로구간 파일명: <input id="reqRoadSecName" type="text" placeholder="도로구간" autocomplete="off"> <button id="reqRoadSecCsv" type="button" disabled>도로구간 CSV 다운로드</button></div>
+    </details>
+    <hr class="kmg-sep">
+    <div class="facility-task-heading">주소정보시설물 한꺼번에 불러오는 작업</div>
+    <div class="req-row"><button id="reqAllLoadBtn" type="button">주소정보시설물 전체 불러오기</button> <span style="font-size:12px;color:#888;">· 건물·사물·일괄변경·설치현황 파일을 한 번에 골라 자동 분류해 불러옵니다</span></div>
+    <div class="req-detail" id="reqAllLoadDetail"></div>
+    <div class="req-row" style="margin-top:4px;">통합 파일명: <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <button id="reqDownloadXlsxBtn" type="button" disabled>전체 통합 엑셀 다운로드</button> <button id="reqAggBtn" type="button">주소정보시설물 합본 다운로드(선택)</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
+    <input type="file" id="reqAllLoadInput" accept=".xlsx,.xls" multiple hidden>
+    <hr class="kmg-sep">
+    <div class="facility-task-heading">주소정보시설물 따로따로 불러오는 작업 <span style="font-weight:400;font-size:12px;color:#888;">(공간데이터 먼저)</span></div>
     <div class="installationDatasetControls">
       <button id="reqBuildingBtn" type="button">건물번호판 설치현황 불러오기</button>
       <div class="facility-download-name"><label for="reqBuildingName">다운로드 파일명:</label><input id="reqBuildingName" type="text" placeholder="확장자 제외" autocomplete="off"></div>
@@ -1133,8 +1146,8 @@ button{ margin-top:1px; margin-bottom:1px; }
     </div>
     <div class="req-detail" id="reqObjDetail"></div>
     <div id="reqObjQStatus" style="font-size:12px;color:#888;margin:2px 0;"></div>
-    <div class="req-row" style="margin-top:10px;"><b>전체 통합:</b> <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <button id="reqDownloadXlsxBtn" type="button" disabled>전체 통합 엑셀 다운로드</button> <button id="reqAggBtn" type="button">주소정보시설물 합본 다운로드(선택)</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
-    <div class="facility-task-heading" style="margin-top:12px;">편집본 불러오기 <span style="font-weight:400;font-size:12px;color:#888;">· 시설물 내용을 따로 편집한 엑셀을 불러와 앱 CSV로 다운로드 (다운로드 설정 적용)</span></div>
+    <hr class="kmg-sep">
+    <div class="facility-task-heading" style="margin-top:4px;">편집본 불러오기 <span style="font-weight:400;font-size:12px;color:#888;">· 시설물 내용을 따로 편집한 엑셀을 불러와 앱 CSV로 다운로드 (다운로드 설정 적용)</span></div>
     <div class="installationDatasetControls">
       <button id="reqEditBtn" type="button">엑셀 불러오기</button>
       <div class="facility-download-name"><label for="reqEditName">CSV 파일명:</label><input id="reqEditName" type="text" placeholder="시설물_편집본" autocomplete="off"></div>
@@ -14052,6 +14065,7 @@ async function reqBuildMaps(file){
             reqMaps=await reqBuildMaps(file);
             st.textContent='읽기 완료 ✓';
             det.textContent='지역코드 '+(reqMaps.sig||'?')+' · 주출입구 '+reqMaps.entN.toLocaleString()+'개 · 기초구간 '+reqMaps.intN.toLocaleString()+'개(도로 '+reqMaps.roadN.toLocaleString()+'개) · 읍면동 '+reqMaps.emdN+'개';
+            var bsc=document.getElementById('reqBasicSecCsv'), rsc=document.getElementById('reqRoadSecCsv'), bss=document.getElementById('reqBasicSecStatus'); if(bsc)bsc.disabled=false; if(rsc)rsc.disabled=false; if(bss)bss.textContent='기초구간 '+reqMaps.intN.toLocaleString()+'개 · 도로 '+reqMaps.roadN.toLocaleString()+'개 준비됨';
         }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
     });
 })();
@@ -14236,6 +14250,8 @@ function reqUpdateDownload(){
     var g=[['건물번호판',reqBuildingFinal],['사물주소판',reqObjectFinal],['도로명판',req2RoadFinal],['기초번호판',req2BaseFinal],['안내판',req2GuideFinal]];
     var tot=0, parts2=[]; for(var i=0;i<g.length;i++){ var n=g[i][1]?g[i][1].length:0; if(n){tot+=n; parts2.push(g[i][0]+' '+n.toLocaleString());} }
     btn.disabled=!tot; var dx=document.getElementById('reqDownloadXlsxBtn'); if(dx)dx.disabled=!tot; if(info)info.textContent=tot?(parts2.join(' + ')+' = '+tot.toLocaleString()+'건'):'';
+    // 좌표 필터 라디오: 자료 하나라도 있으면 잠금 해제(①처럼)
+    var cfRow=document.getElementById('req2CoordFilterRow'); document.querySelectorAll('input[name="req2CoordFilter"]').forEach(function(r){ r.disabled=!tot; }); if(cfRow)cfRow.style.opacity=tot?'1':'.5';
 }
 // 모든 종류 합쳐 통합 CSV
 function reqDownloadCsv(){
@@ -14261,6 +14277,36 @@ function req2OpenAggPopup(){
     p.hidden=false;
 }
 (function(){ var a=document.getElementById('reqAggBtn'); if(a)a.addEventListener('click', req2OpenAggPopup); })();
+// 기초구간/도로구간 개별 CSV (통파일 안 기초구간 데이터에서. 앱은 통파일 직접 로드도 가능)
+function req2SectionCsv(kind){
+    if(!reqMaps){ alert('먼저 공간데이터를 불러오세요.'); return; }
+    var man2road={}; reqMaps.road2man.forEach(function(set,rn){ set.forEach(function(m){ man2road[m]=rn; }); });
+    var rows=[];
+    if(kind==='basic'){ rows.push(['도로명','도로관리번호','홀수기초','짝수기초','위도','경도']); reqMaps.man2intr.forEach(function(segs,m){ var rn=man2road[m]||''; segs.forEach(function(s){ if(!s.c)return; var g=reqToWgs(s.c); rows.push([rn,m,s.odd,s.eve,g[0],g[1]]); }); }); }
+    else { rows.push(['도로명','도로관리번호','위도','경도']); reqMaps.man2intr.forEach(function(segs,m){ var rn=man2road[m]||'', sx=0,sy=0,n=0; segs.forEach(function(s){ if(s.c){sx+=s.c[0];sy+=s.c[1];n++;} }); if(!n)return; var g=reqToWgs([sx/n,sy/n]); rows.push([rn,m,g[0],g[1]]); }); }
+    var parts=['﻿']; rows.forEach(function(r){ parts.push(r.map(reqCsvCell).join(',')+'\r\n'); });
+    req2Save(new Blob(parts,{type:'text/csv;charset=utf-8'}), req2Name(kind==='basic'?'reqBasicSecName':'reqRoadSecName', kind==='basic'?'기초구간':'도로구간')+'.csv');
+}
+(function(){ var b=document.getElementById('reqBasicSecCsv'); if(b)b.addEventListener('click',function(){ req2SectionCsv('basic'); }); var r=document.getElementById('reqRoadSecCsv'); if(r)r.addEventListener('click',function(){ req2SectionCsv('road'); }); })();
+// 주소정보시설물 전체 불러오기 — 파일명으로 자동 분류(좌표·조회 먼저, 설치현황 나중)
+async function reqAllLoad(files){
+    var det=document.getElementById('reqAllLoadDetail'), arr=Array.prototype.slice.call(files), log=[];
+    var order=function(f){ var n=f.name; if(/조회/.test(n))return 0; if(/일괄변경/.test(n))return 1; return 2; };
+    arr.sort(function(a,b){ return order(a)-order(b); });
+    for(var i=0;i<arr.length;i++){ var f=arr[i], n=f.name; try{
+        if(/건물번호판/.test(n)){ if(!reqMaps){ log.push(n+': 공간데이터 먼저'); continue; } await reqMatchBuilding(f); log.push('건물번호판 ✓'); }
+        else if(/사물/.test(n)&&/조회/.test(n)){ reqObjQueryMap=await reqLoadObjQuery(f); log.push('사물 조회 ✓'); }
+        else if(/사물/.test(n)){ reqObjInstallFile=f; log.push('사물 설치현황 ✓'); }
+        else if(/도로명판|기초번호판|안내판/.test(n)){ var key=/기초번호판/.test(n)?'base':/안내판/.test(n)?'guide':(/예고/.test(n)?'road_planned':/이면/.test(n)?'road_side':'road_gen'); if(/일괄변경/.test(n)){ await req2CoordLoad(f,key); log.push(n.slice(0,10)+' 좌표 ✓'); } else { if(!reqCoordHas(key)){ log.push(n.slice(0,10)+': 일괄변경 먼저 필요'); continue; } await req2InstallLoad(f,key); log.push(n.slice(0,10)+' 매칭 ✓'); } }
+        else log.push(n+': 종류 모름(건너뜀)');
+    }catch(e){ log.push(n+': 오류 '+e.message); } }
+    if(reqObjInstallFile&&reqObjQueryMap)await reqObjRun();
+    if(det)det.textContent=log.join(' / ');
+    if(typeof reqUpdateDownload==='function')reqUpdateDownload();
+}
+function reqCoordHas(key){ return reqCoordExists(key); }
+function reqCoordExists(key){ try{ return !!(req2Coord[key]&&req2Coord[key].size); }catch(e){ return false; } }
+(function(){ var b=document.getElementById('reqAllLoadBtn'), ip=document.getElementById('reqAllLoadInput'); if(b&&ip){ b.addEventListener('click',function(){ ip.click(); }); ip.addEventListener('change',function(){ var fs=ip.files; ip.value=''; if(fs&&fs.length)reqAllLoad(fs); }); } })();
 // 공간데이터 불러오기 버튼 → 숨은 zip 입력
 (function(){ var sb=document.getElementById('reqSpatialBtn'); if(sb)sb.addEventListener('click', function(){ var i=document.getElementById('reqSpatialZip'); if(i)i.click(); }); })();
 // 편집본 엑셀(앱 18컬럼) 불러와 CSV로 재출력
