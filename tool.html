@@ -1163,22 +1163,22 @@ button{ margin-top:1px; margin-bottom:1px; }
       <span id="reqEditStatus" class="saved-contents">저장내용: 없음</span>
     </div>
     <input type="file" id="reqEditExcel" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqBuildingExcel" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqObjExcel" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqObjQuery" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqBuildingExcel" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqObjExcel" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqObjQuery" accept=".xlsx,.xls" multiple hidden>
     <input type="file" id="reqRoadExcel" accept=".xlsx,.xls" hidden>
     <input type="file" id="reqBaseExcel" accept=".xlsx,.xls" hidden>
     <input type="file" id="reqGuideExcel" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqRoadGenChange" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqRoadGenInstall" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqRoadPlannedChange" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqRoadPlannedInstall" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqRoadSideChange" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqRoadSideInstall" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqBaseChange" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqBaseInstall" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqGuideChange" accept=".xlsx,.xls" hidden>
-    <input type="file" id="reqGuideInstall" accept=".xlsx,.xls" hidden>
+    <input type="file" id="reqRoadGenChange" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqRoadGenInstall" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqRoadPlannedChange" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqRoadPlannedInstall" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqRoadSideChange" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqRoadSideInstall" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqBaseChange" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqBaseInstall" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqGuideChange" accept=".xlsx,.xls" multiple hidden>
+    <input type="file" id="reqGuideInstall" accept=".xlsx,.xls" multiple hidden>
     <div id="req2Popup" class="req2-popup" hidden><div class="req2-popup-box"><h3 id="req2PopupTitle" class="req2-popup-title"></h3><div id="req2PopupBody"></div><button id="req2PopupClose" type="button" class="req2-popup-btn">닫기</button></div></div>
     </details>
 
@@ -14094,6 +14094,8 @@ async function reqReadAoa(file){
     var buf=await file.arrayBuffer(), wb=XLSX.read(new Uint8Array(buf),{type:'array'}), ws=wb.Sheets[wb.SheetNames[0]];
     return XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
 }
+// 같은 시설물을 쪼개 올린 여러 설치현황 파일을 1개 AOA로 합침(헤더는 첫 파일, 데이터행은 전부 이어붙임)
+async function reqReadAoaMerged(files, marker){ files=Array.isArray(files)?files:[files]; var merged=null; for(var i=0;i<files.length;i++){ var a=await reqReadAoa(files[i]); var hr=reqFindHeaderRow(a,marker); if(hr<0)hr=0; if(!merged){ merged=a.slice(0,hr+1); } for(var j=hr+1;j<a.length;j++)merged.push(a[j]); } return merged||[]; }
 // mustHave 셀이 있는 헤더행 인덱스 찾기(상단 8행 내)
 function reqFindHeaderRow(aoa, mustHave){
     for(var i=0;i<Math.min(8,aoa.length);i++){ var row=aoa[i]||[]; for(var c=0;c<row.length;c++){ if(String(row[c]).trim()===mustHave) return i; } } return -1;
@@ -14120,7 +14122,7 @@ var NUM_=function(v){var s=(v==null?'':String(v)).replace(/,/g,'').trim();var n=
 async function reqMatchBuilding(file, prog){
     if(!reqMaps) throw new Error('먼저 1단계에서 신청 공간데이터(zip)를 올리세요.');
     if(typeof XLSX==='undefined') throw new Error('엑셀 라이브러리(XLSX) 로드 실패');
-    var aoa=await reqReadAoa(file), hr=reqFindHeaderRow(aoa,'출입구관리번호');
+    var aoa=await reqReadAoaMerged(file,'출입구관리번호'), hr=reqFindHeaderRow(aoa,'출입구관리번호');
     if(hr<1) throw new Error('건물번호판 설치현황 엑셀이 아닙니다(출입구관리번호 열 없음).');
     var H=reqCombineHeader(aoa,hr), ix=function(n){return H.indexOf(n);};
     var ci={seq:ix('No'),serial:ix('건물번호판관리번호'),ent:ix('출입구관리번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('건물본번'),sn:ix('건물부번'),use:ix('건물번호판용도형태코드'),buse:ix('대표건축물용도코드'),w:ix('건물번호판가로값'),h:ix('건물번호판세로값'),dong:ix('행정구역')};
@@ -14176,10 +14178,10 @@ async function reqMatchBuilding(file, prog){
     var inp=document.getElementById('reqBuildingExcel'); if(!inp)return;
     inp.addEventListener('change', async function(){
         var st=document.getElementById('reqBuildingStatus'), det=document.getElementById('reqBuildingDetail');
-        var file=inp.files&&inp.files[0]; if(!file)return;
-        st.textContent='매칭 중...'; det.textContent='';
+        var files=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!files.length)return;
+        st.textContent='매칭 중...'+(files.length>1?(' ('+files.length+'개 파일 합침)'):''); det.textContent='';
         try{
-            var res=await reqMatchBuilding(file, function(m){st.textContent=m;});
+            var res=await reqMatchBuilding(files, function(m){st.textContent=m;});
             st.textContent='매칭 완료 ✓';
             var msg='건물번호판 '+res.total.toLocaleString()+'건 · 주출입구 '+res.ent.toLocaleString()+'건';
             if(res.bld)msg+=' · 건물 '+res.bld+'건(위치오차)';
@@ -14202,16 +14204,17 @@ async function reqMatchBuilding(file, prog){
 var reqObjInstallFile=null, reqObjQueryMap=null;
 // 사물주소 조회 엑셀(단일 헤더) → 사물주소일련번호→{x,y} 맵
 async function reqLoadObjQuery(file){
-    var aoa=await reqReadAoa(file); var Q=(aoa[0]||[]).map(function(x){return String(x).trim();}); var qx=function(n){return Q.indexOf(n);};
-    var sno=qx('사물주소일련번호'), xi=qx('X좌표'), yi=qx('Y좌표');
-    if(sno<0||xi<0||yi<0) throw new Error('사물주소 조회 엑셀이 아닙니다(사물주소일련번호·X좌표·Y좌표 열 필요).');
-    var m=new Map(); for(var i=1;i<aoa.length;i++){ var r=aoa[i]||[]; var k=String(r[sno]||'').trim(); var x=parseFloat(r[xi]), y=parseFloat(r[yi]); if(k&&isFinite(x)&&isFinite(y))m.set(k,[x,y]); }
+    var files=Array.isArray(file)?file:[file], m=new Map();
+    for(var f=0;f<files.length;f++){ var aoa=await reqReadAoa(files[f]); var Q=(aoa[0]||[]).map(function(x){return String(x).trim();}); var qx=function(n){return Q.indexOf(n);};
+        var sno=qx('사물주소일련번호'), xi=qx('X좌표'), yi=qx('Y좌표');
+        if(sno<0||xi<0||yi<0) throw new Error('사물주소 조회 엑셀이 아닙니다(사물주소일련번호·X좌표·Y좌표 열 필요).');
+        for(var i=1;i<aoa.length;i++){ var r=aoa[i]||[]; var k=String(r[sno]||'').trim(); var x=parseFloat(r[xi]), y=parseFloat(r[yi]); if(k&&isFinite(x)&&isFinite(y))m.set(k,[x,y]); } }
     return m;
 }
 // 사물주소판 설치현황 + 조회맵 → 최종 18컬럼
 async function reqMatchObject(installFile, qmap){
     if(!reqMaps) throw new Error('먼저 1단계에서 신청 공간데이터(zip)를 올리세요.');
-    var aoa=await reqReadAoa(installFile), hr=reqFindHeaderRow(aoa,'사물주소일련번호');
+    var aoa=await reqReadAoaMerged(installFile,'사물주소일련번호'), hr=reqFindHeaderRow(aoa,'사물주소일련번호');
     if(hr<1) throw new Error('사물주소판 설치현황 엑셀이 아닙니다(사물주소일련번호 열 없음).');
     var H=reqCombineHeader(aoa,hr), ix=function(n){return H.indexOf(n);};
     var ci={seq:ix('No'),serial:ix('사물주소판관리번호'),sno:ix('사물주소일련번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('사물본번'),sn:ix('사물부번'),nm:ix('사물명'),type:ix('사물유형코드'),w:ix('사물주소판가로길이값'),h:ix('사물주소판세로길이값'),dong:ix('행정구역')};
@@ -14247,8 +14250,8 @@ async function reqObjRun(){
 }
 (function(){
     var ei=document.getElementById('reqObjExcel'), qi=document.getElementById('reqObjQuery');
-    if(ei)ei.addEventListener('change', function(){ var f=ei.files&&ei.files[0]; if(!f)return; reqObjInstallFile=f; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjExcel', '사물주소판 설치현황을 불러왔습니다. 「사물주소 조회 엑셀」도 불러오면 매칭합니다.', true); reqObjRun(); });
-    if(qi)qi.addEventListener('change', async function(){ var f=qi.files&&qi.files[0]; if(!f)return; try{ reqObjQueryMap=await reqLoadObjQuery(f); if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', '사물주소 조회 엑셀을 불러왔습니다(좌표 '+reqObjQueryMap.size.toLocaleString()+'건).', true); reqObjRun(); }catch(e){ reqObjQueryMap=null; var d=document.getElementById('reqObjDetail'); if(d)d.textContent='⚠ '+e.message; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery','⚠ '+e.message,false); } });
+    if(ei)ei.addEventListener('change', function(){ var fs=Array.prototype.slice.call(ei.files||[]); ei.value=''; if(!fs.length)return; reqObjInstallFile=fs; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjExcel', '사물주소판 설치현황을 불러왔습니다'+(fs.length>1?(' ('+fs.length+'개 합침)'):'')+'. 「사물주소 조회 엑셀」도 불러오면 매칭합니다.', true); reqObjRun(); });
+    if(qi)qi.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(qi.files||[]); qi.value=''; if(!fs.length)return; try{ reqObjQueryMap=await reqLoadObjQuery(fs); if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', '사물주소 조회 엑셀을 불러왔습니다'+(fs.length>1?(' '+fs.length+'개 합침'):'')+'(좌표 '+reqObjQueryMap.size.toLocaleString()+'건).', true); reqObjRun(); }catch(e){ reqObjQueryMap=null; var d=document.getElementById('reqObjDetail'); if(d)d.textContent='⚠ '+e.message; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery','⚠ '+e.message,false); } });
 })();
 // ===== 통합 CSV 다운로드 (건물번호판 + 사물주소판, 앱 18컬럼 형식) =====
 var REQ_CSV_HEADERS=['인덱스','위도','경도','순번','일련번호','name','설치상태','조사여부','도로명주소','사용대상(건판은형식)','설치시설물','포인트색(시설물구분)','가로','세로','도로명판뒷면','도로명판방향','읍면동','점검내용'];
@@ -14452,21 +14455,23 @@ function req2NumPart(mn,sn){ var m=String(mn==null?'':mn).trim(), s=String(sn==n
 function req2RoadAddr(road,sm,ss,em,es,dir){ return [String(road==null?'':road).trim(), req2NumPart(sm,ss), req2Arrow(dir), req2NumPart(em,es)].filter(Boolean).join(' ')||'없음'; }
 // 일괄변경 엑셀 → 해당 key의 serial→[x,y] 맵. 불러온 건수 반환
 async function req2CoordLoad(file, key){
-    var aoa=await reqReadAoa(file), hr=reqFindHeaderRow(aoa,'X좌표 값'); if(hr<0)hr=reqFindHeaderRow(aoa,'주소정보시설 관리번호');
-    if(hr<0) throw new Error('일괄변경 엑셀이 아닙니다(X좌표 값 열 없음).');
-    var H=(aoa[hr]||[]).map(function(x){return String(x).trim();});
-    var si=req2Col(H,['주소정보시설 관리번호','주소정보시설관리번호','시설물 관리번호']), xi=req2Col(H,['X좌표 값','X좌표값','X좌표']), yi=req2Col(H,['Y좌표 값','Y좌표값','Y좌표']);
-    if(si<0||xi<0||yi<0) throw new Error('관리번호·X·Y좌표 열을 찾지 못했습니다.');
-    var m=new Map(), n=0; for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var s=String(r[si]||'').trim(); var x=parseFloat(r[xi]), y=parseFloat(r[yi]); if(s&&isFinite(x)&&isFinite(y)&&x&&y){ m.set(s,[x,y]); n++; } }
+    var files=Array.isArray(file)?file:[file], m=new Map(), n=0;
+    for(var f=0;f<files.length;f++){ var aoa=await reqReadAoa(files[f]), hr=reqFindHeaderRow(aoa,'X좌표 값'); if(hr<0)hr=reqFindHeaderRow(aoa,'주소정보시설 관리번호');
+        if(hr<0) throw new Error('일괄변경 엑셀이 아닙니다(X좌표 값 열 없음).');
+        var H=(aoa[hr]||[]).map(function(x){return String(x).trim();});
+        var si=req2Col(H,['주소정보시설 관리번호','주소정보시설관리번호','시설물 관리번호']), xi=req2Col(H,['X좌표 값','X좌표값','X좌표']), yi=req2Col(H,['Y좌표 값','Y좌표값','Y좌표']);
+        if(si<0||xi<0||yi<0) throw new Error('관리번호·X·Y좌표 열을 찾지 못했습니다.');
+        for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var s=String(r[si]||'').trim(); var x=parseFloat(r[xi]), y=parseFloat(r[yi]); if(s&&isFinite(x)&&isFinite(y)&&x&&y){ if(!m.has(s))n++; m.set(s,[x,y]); } } }
     req2Coord[key]=m; return n;
 }
 // 종류별 finals 재계산
 function req2RebuildFinals(){ var rg=req2Rows.road_gen.concat(req2Rows.road_planned,req2Rows.road_side); req2RoadFinal=rg.length?rg:null; req2BaseFinal=req2Rows.base.length?req2Rows.base:null; req2GuideFinal=req2Rows.guide.length?req2Rows.guide:null; }
 // 설치현황 엑셀 → 18컬럼 (key=road_gen|road_planned|road_side|base|guide). 좌표는 req2Coord[key]에서
 async function req2InstallLoad(file, key){
-    var aoa=await reqReadAoa(file);
     var type = key.indexOf('road')===0?'road':key;
-    var hr = reqFindHeaderRow(aoa, type==='road'?'앞면한글도로명':'한글도로명'); if(hr<1)hr=reqFindHeaderRow(aoa,'주소정보시설관리번호');
+    var marker = type==='road'?'앞면한글도로명':'한글도로명';
+    var aoa=await reqReadAoaMerged(file, marker);
+    var hr = reqFindHeaderRow(aoa, marker); if(hr<1)hr=reqFindHeaderRow(aoa,'주소정보시설관리번호');
     if(hr<1) throw new Error('설치현황 엑셀 형식이 아닙니다.');
     var H=reqCombineHeader(aoa,hr), ix=function(cs){return req2Col(H,cs);};
     var ciSer=ix(['주소정보시설관리번호']), ciSeq=ix(['No']), ciSt=ix(['설치상태코드명','설치상태코드','설치상태']), ciW=ix(['주소정보시설가로값','가로값','가로']), ciH=ix(['주소정보시설세로값','세로값','세로']);
@@ -14499,8 +14504,8 @@ async function req2InstallLoad(file, key){
 (function(){
     var detById={road_gen:'reqRoadDetail',road_planned:'reqRoadDetail',road_side:'reqRoadDetail',base:'reqBaseDetail',guide:'reqGuideDetail'};
     var vlabel={road_gen:'일반도로명판',road_planned:'예고용도로명판',road_side:'이면도로명판',base:'기초번호판',guide:'주소정보안내판'};
-    function bindCoord(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var f=inp.files&&inp.files[0]; inp.value=''; if(!f)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 일괄변경 읽는 중...'; try{ var n=await req2CoordLoad(f,key); var m=vlabel[key]+' 일괄변경 엑셀을 불러왔습니다(좌표 '+n.toLocaleString()+'건). 아래 「'+vlabel[key]+' 설치현황 불러오기 및 매칭」을 눌러 설치현황 엑셀을 선택하세요.'; if(det)det.textContent=m; req2PopupStatus(inputId, m, true); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }); }
-    function bindInstall(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var f=inp.files&&inp.files[0]; inp.value=''; if(!f)return; var det=document.getElementById(detById[key]); if(!req2Coord[key]||!req2Coord[key].size){ var w='⚠ 먼저 '+vlabel[key]+' 일괄변경(좌표)을 불러오세요.'; if(det)det.textContent=w; req2PopupStatus(inputId, w, false); return; } if(det)det.textContent=vlabel[key]+' 설치현황 매칭 중...'; try{ var res=await req2InstallLoad(f,key); var m=vlabel[key]+' '+res.rows.toLocaleString()+'건 · 좌표매칭 '+res.okXY.toLocaleString()+'건'+(res.okXY<res.rows?(' · 미매칭 '+(res.rows-res.okXY)+'건'):'')+' — 매칭 완료'; if(det)det.textContent=m; if(typeof req2FailList==='function')req2FailList(det, res.details, vlabel[key]+' 좌표 미매칭'); req2PopupStatus(inputId, m, true); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }); }
+    function bindCoord(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!fs.length)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 일괄변경 읽는 중...'; try{ var n=await req2CoordLoad(fs,key); var m=vlabel[key]+' 일괄변경 엑셀을 불러왔습니다'+(fs.length>1?(' '+fs.length+'개 합침'):'')+'(좌표 '+n.toLocaleString()+'건). 아래 「'+vlabel[key]+' 설치현황 불러오기 및 매칭」을 눌러 설치현황 엑셀을 선택하세요.'; if(det)det.textContent=m; req2PopupStatus(inputId, m, true); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }); }
+    function bindInstall(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!fs.length)return; var det=document.getElementById(detById[key]); if(!req2Coord[key]||!req2Coord[key].size){ var w='⚠ 먼저 '+vlabel[key]+' 일괄변경(좌표)을 불러오세요.'; if(det)det.textContent=w; req2PopupStatus(inputId, w, false); return; } if(det)det.textContent=vlabel[key]+' 설치현황 매칭 중'+(fs.length>1?(' ('+fs.length+'개 합침)'):'')+'...'; try{ var res=await req2InstallLoad(fs,key); var m=vlabel[key]+' '+res.rows.toLocaleString()+'건 · 좌표매칭 '+res.okXY.toLocaleString()+'건'+(res.okXY<res.rows?(' · 미매칭 '+(res.rows-res.okXY)+'건'):'')+' — 매칭 완료'; if(det)det.textContent=m; if(typeof req2FailList==='function')req2FailList(det, res.details, vlabel[key]+' 좌표 미매칭'); req2PopupStatus(inputId, m, true); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }); }
     bindCoord('reqRoadGenChange','road_gen'); bindInstall('reqRoadGenInstall','road_gen');
     bindCoord('reqRoadPlannedChange','road_planned'); bindInstall('reqRoadPlannedInstall','road_planned');
     bindCoord('reqRoadSideChange','road_side'); bindInstall('reqRoadSideInstall','road_side');
