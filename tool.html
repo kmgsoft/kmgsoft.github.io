@@ -1113,6 +1113,14 @@ button{ margin-top:1px; margin-bottom:1px; }
       <span id="reqBuildingStatus" class="saved-contents">저장내용: 없음</span>
     </div>
     <div class="req-detail" id="reqBuildingDetail"></div>
+    <details id="reqBuildingPolyDetails">
+      <summary>건물번호판 리스트 추가내용 첨부</summary>
+      <div class="installationDatasetControls">
+        <button id="reqBuildingPolyXlsx" type="button" disabled>건물군·건물 폴리곤 포함 엑셀 다운로드</button>
+        <button id="reqBuildingPolyCsv" type="button" disabled>건물군·건물 폴리곤 포함 CSV 다운로드</button>
+        <span id="reqBuildingPolyStatus" class="saved-contents">저장내용: 없음</span>
+      </div>
+    </details>
     <div class="installationDatasetControls">
       <button id="reqRoadBtn" type="button">도로명판 불러오기</button>
       <div class="facility-download-name"><label for="reqRoadName">다운로드 파일명:</label><input id="reqRoadName" type="text" placeholder="확장자 제외" autocomplete="off"></div>
@@ -14026,6 +14034,8 @@ function reqEmdName(p5179, maps){ maps=maps||reqMaps; if(!p5179||!maps||!maps.em
 function reqEstimateSection(road, main, maps){ maps=maps||reqMaps; if(!maps)return null; var mans=maps.road2man.get(String(road||'').trim()); if(!mans)return null; var t=parseInt(main,10); if(!Number.isFinite(t))return null; var par=t%2, best=null, bd=1e18; mans.forEach(function(m){ var segs=maps.man2intr.get(m); if(!segs)return; for(var s=0;s<segs.length;s++){ var v=par?segs[s].odd:segs[s].eve; if(!Number.isFinite(v))continue; var d=Math.abs(v-t); if(d<bd){bd=d;best=segs[s].c;} } }); return best; }
 // 도로명+건물본번+부번 → 건물 폴리곤 가운데 5179좌표 (신청 통파일 TL_SPBD_BULD). 실패 null
 function reqBuildCentroid(road, mn, sn, maps){ maps=maps||reqMaps; if(!maps||!maps.buld||!maps.buld.size)return null; var mans=maps.road2man.get(String(road||'').trim()); if(!mans)return null; var m=parseInt(mn,10), s=parseInt(sn||'0',10); if(!Number.isFinite(m))return null; var found=null; mans.forEach(function(rd){ if(found)return; var k=rd+'|'+m+'|'+s; if(maps.buld.has(k))found=maps.buld.get(k); }); return found; }
+// 5179 외곽링 → "[{lat:..;lon:..};...]" (앱 폴리곤 그리기용). 없으면 '0'
+function reqPolyLatLon(ring){ if(!ring||!ring.length)return '0'; var parts=[]; for(var i=0;i<ring.length;i++){ var p=ring[i]; if(!p||p.length<2)continue; try{ var ll=proj4('EPSG:5179','EPSG:4326',[p[0],p[1]]); parts.push('{lat:'+ll[1]+';lon:'+ll[0]+'}'); }catch(e){} } return parts.length?('['+parts.join(';')+']'):'0'; }
 // 5179 → [위도,경도]
 function reqToWgs(p){ var g=proj4('EPSG:5179','EPSG:4326',p); return [Number(g[1].toFixed(6)), Number(g[0].toFixed(6))]; }
 // VWorld 지오코딩 (JSONP). 도로명주소 → [위도,경도] 또는 null. 실패분에만 사용
@@ -14046,17 +14056,19 @@ async function reqBuildMaps(file){
     if(!reqFindEntry(zip,'TL_SPBD_ENTRC.shp')){ var inner=null; zip.forEach(function(p,f){ if(!f.dir && p.toLowerCase().slice(-4)==='.zip') inner=f; }); if(inner){ zip=await JSZip.loadAsync(await inner.async('arraybuffer')); } }
     var entL=await reqReadLayer(zip,'TL_SPBD_ENTRC'), intL=await reqReadLayer(zip,'TL_SPRD_INTRVL'), manL=await reqReadLayer(zip,'TL_SPRD_MANAGE');
     if(!entL) throw new Error('신청 공간데이터에 주출입구(TL_SPBD_ENTRC)가 없습니다. 올바른 통파일인지 확인하세요.');
-    var entrc=new Map(), sig='';
-    for(var i=0;i<entL.rows.length;i++){ var r=entL.rows[i], g=entL.geoms[i]; if(!g||!g[0])continue; sig=r.SIG_CD||sig; entrc.set(r.SIG_CD+'|'+parseInt(r.ENT_MAN_NO,10), g[0]); }
+    var entrc=new Map(), entrcMeta=new Map(), sig='';
+    for(var i=0;i<entL.rows.length;i++){ var r=entL.rows[i], g=entL.geoms[i]; if(!g||!g[0])continue; sig=r.SIG_CD||sig; var ek=r.SIG_CD+'|'+parseInt(r.ENT_MAN_NO,10); entrc.set(ek, g[0]); entrcMeta.set(ek, {bul:String(r.BUL_MAN_NO||'').trim(), eqb:String(r.EQB_MAN_SN||'').trim()}); }
     var road2man=new Map(), man2intr=new Map();
     if(manL){ for(var m=0;m<manL.rows.length;m++){ var mr=manL.rows[m]; if(!mr.RN||!mr.RDS_MAN_NO)continue; if(!road2man.has(mr.RN))road2man.set(mr.RN,new Set()); road2man.get(mr.RN).add(mr.RDS_MAN_NO); } }
     if(intL){ for(var k=0;k<intL.rows.length;k++){ var ir=intL.rows[k], ig=intL.geoms[k]; if(!ig)continue; var c=reqCentroid(ig); if(!c)continue; if(!man2intr.has(ir.RDS_MAN_NO))man2intr.set(ir.RDS_MAN_NO,[]); man2intr.get(ir.RDS_MAN_NO).push({odd:parseInt(ir.ODD_BSI_MN,10),eve:parseInt(ir.EVE_BSI_MN,10),c:c}); } }
-    var buld=new Map(); var bldL=await reqReadLayer(zip,'TL_SPBD_BULD');
-    if(bldL){ for(var b=0;b<bldL.rows.length;b++){ var brow=bldL.rows[b], bgeo=bldL.geoms[b]; if(!bgeo)continue; var bc=reqCentroid(bgeo); if(!bc)continue; var bk=brow.RDS_MAN_NO+'|'+parseInt(brow.BULD_MNNM,10)+'|'+parseInt(brow.BULD_SLNO||'0',10); if(!buld.has(bk))buld.set(bk,bc); } }
+    var buld=new Map(), buldPoly=new Map(); var bldL=await reqReadLayer(zip,'TL_SPBD_BULD');
+    if(bldL){ for(var b=0;b<bldL.rows.length;b++){ var brow=bldL.rows[b], bgeo=bldL.geoms[b]; if(!bgeo)continue; var bc=reqCentroid(bgeo); if(!bc)continue; var bul=String(brow.BUL_MAN_NO||'').trim(), eqb=String(brow.EQB_MAN_SN||'').trim(); var bk=brow.RDS_MAN_NO+'|'+parseInt(brow.BULD_MNNM,10)+'|'+parseInt(brow.BULD_SLNO||'0',10); if(!buld.has(bk))buld.set(bk,{c:bc,bul:bul,eqb:eqb}); if(bul&&!buldPoly.has(bul))buldPoly.set(bul,bgeo); } }
+    var eqbPoly=new Map(); var eqbL=await reqReadLayer(zip,'TL_SPBD_EQB');
+    if(eqbL){ for(var q2=0;q2<eqbL.rows.length;q2++){ var qr=eqbL.rows[q2], qg=eqbL.geoms[q2]; if(!qg)continue; var es2=String(qr.EQB_MAN_SN||'').trim(); if(es2&&!eqbPoly.has(es2))eqbPoly.set(es2,qg); } }
     var emd=[]; var es=reqFindEntry(zip,'TL_SCCO_EMD.shp'), ed=reqFindEntry(zip,'TL_SCCO_EMD.dbf');
     if(es&&ed){ var erows=reqParseDbf(await ed.async('arraybuffer')), epoly=reqParseShpPoly(await es.async('arraybuffer')); for(var q=0;q<epoly.length;q++){ if(!epoly[q]||!epoly[q].length)continue; emd.push({nm:(erows[q]&&erows[q].EMD_KOR_NM)||'', rings:epoly[q], bb:reqBbox(epoly[q])}); } }
     var sigName=''; var sd=reqFindEntry(zip,'TL_SCCO_SIG.dbf'); if(sd){ try{ var srows=reqParseDbf(await sd.async('arraybuffer')); if(srows.length){ sigName=srows[0].SIG_KOR_NM||srows[0].SIG_NM||''; } }catch(e){} }
-    return { entrc:entrc, road2man:road2man, man2intr:man2intr, buld:buld, emd:emd, sig:sig, sigName:sigName, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0), emdN:emd.length, buldN:buld.size };
+    return { entrc:entrc, entrcMeta:entrcMeta, road2man:road2man, man2intr:man2intr, buld:buld, buldPoly:buldPoly, eqbPoly:eqbPoly, emd:emd, sig:sig, sigName:sigName, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0), emdN:emd.length, buldN:buld.size };
 }
 // 신청 zip 업로드 핸들러
 (function(){
@@ -14097,7 +14109,7 @@ function reqEntranceKey(v){
 var REQ_FLAG_UNCLEAR='__위치불명확';           // 지오코딩으로 대략 찍음 (앱 팝업 없음)
 var REQ_FLAG_KAIS='__위치불명확카이스검색추천'; // 기초구간 추정 (앱에서 카이스검색 팝업)
 var REQ_GEOCODE_CAP=400;                        // 지오코딩 상한 (초과분은 바로 기초구간)
-var reqBuildingFinal=null, reqObjectFinal=null; // 최종 18컬럼 결과(다운로드용)
+var reqBuildingFinal=null, reqObjectFinal=null, reqBuildingItems=null; // 최종 18컬럼 결과(다운로드용), 폴리곤 첨부용 items
 var T_=function(v){var s=v==null?'':String(v).trim();return s||'없음';};
 var Z_=function(v){var s=v==null?'':String(v).trim();return s||'0';};
 var NUM_=function(v){var s=(v==null?'':String(v)).replace(/,/g,'').trim();var n=Number(s);return s&&isFinite(n)?n:0;};
@@ -14115,14 +14127,14 @@ async function reqMatchBuilding(file, prog){
     for(var i=hr+1;i<aoa.length;i++){
         var r=aoa[i]||[], serial=String(r[ci.serial]||'').trim(); if(!serial)continue;
         var o={seq:String(r[ci.seq]||'').trim(),serial:serial,status:String(r[ci.status]||'').trim(),road:String(r[ci.road]||'').trim(),mn:String(r[ci.mn]||'').trim(),sn:String(r[ci.sn]||'').trim(),use:String(r[ci.use]||'').trim(),buse:String(r[ci.buse]||'').trim(),w:String(r[ci.w]||'').trim(),h:String(r[ci.h]||'').trim(),dong:String(r[ci.dong]||'').trim(),p5179:null,flag:''};
-        var key=reqEntranceKey(r[ci.ent]); if(key){ var p=reqMaps.entrc.get(key); if(p){o.p5179=p;entN++;} }
+        var key=reqEntranceKey(r[ci.ent]); if(key){ var p=reqMaps.entrc.get(key); if(p){o.p5179=p;entN++; var mt=reqMaps.entrcMeta&&reqMaps.entrcMeta.get(key); if(mt){o.bul=mt.bul;o.eqb=mt.eqb;} } }
         items.push(o);
     }
     // 미매칭 분리
     var un0=items.filter(function(o){return !o.p5179;});
     var geoN=0, secN=0, noneN=0, geoSkip=0, bldN=0;
     // 1.5차: 건물 폴리곤 가운데 (도로명+본번+부번) → 플래그 없음(정확)
-    for(var w=0;w<un0.length;w++){ var ob=un0[w]; var bc=reqBuildCentroid(ob.road,ob.mn,ob.sn); if(bc){ ob.p5179=bc; ob.flag=''; ob.src='bld'; bldN++; } }
+    for(var w=0;w<un0.length;w++){ var ob=un0[w]; var bc=reqBuildCentroid(ob.road,ob.mn,ob.sn); if(bc){ ob.p5179=bc.c; ob.flag=''; ob.src='bld'; ob.bul=bc.bul; ob.eqb=bc.eqb; bldN++; } }
     var un=un0.filter(function(o){return !o.p5179;});
     // 2차: 지오코딩 (상한 이내일 때만, 실패분에만) → __위치불명확
     if(un.length<=REQ_GEOCODE_CAP){
@@ -14150,7 +14162,7 @@ async function reqMatchBuilding(file, prog){
         var name=nameAddr+'__'+use+'__'+st+it.flag;
         rows.push([rows.length+1,pt[0],pt[1],it.seq,it.serial,name,st,'미점검',roadAddr,use,T_(it.buse),'건물번호판',NUM_(it.w),NUM_(it.h),'없음','없음',emd,'점검전'+it.flag]);
     }
-    reqBuildingFinal=rows;
+    reqBuildingFinal=rows; reqBuildingItems=items;
     return {total:items.length,ent:entN,bld:bldN,geo:geoN,sec:secN,none:noneN,geoSkip:geoSkip,details:details};
 }
 // 건물번호판 업로드 핸들러
@@ -14171,6 +14183,10 @@ async function reqMatchBuilding(file, prog){
             if(res.none)msg+=' · 좌표못찾음 '+res.none+'건(0,0)';
             det.textContent=msg;
             if(typeof req2FailList==='function')req2FailList(det, res.details, '건물번호판 주출입구 매칭 실패(폴백)');
+            var pc=document.getElementById('reqBuildingPolyCsv'), px=document.getElementById('reqBuildingPolyXlsx'), ps=document.getElementById('reqBuildingPolyStatus');
+            var hasPoly=reqMaps&&((reqMaps.buldPoly&&reqMaps.buldPoly.size)||(reqMaps.eqbPoly&&reqMaps.eqbPoly.size));
+            if(pc)pc.disabled=!hasPoly; if(px)px.disabled=!hasPoly;
+            if(ps)ps.textContent=hasPoly?('저장내용: 건물군·건물 폴리곤 포함됨 ('+res.total.toLocaleString()+'행)'):'저장내용: 폴리곤 없음(신청 통파일 재확인)';
             if(typeof reqUpdateDownload==='function')reqUpdateDownload();
         }catch(e){ reqBuildingFinal=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
     });
@@ -14246,6 +14262,14 @@ function req2Scopes(rows){ var sc=req2Setting('req2Scope'); if(sc==='all'||!sc)r
 function req2Csv(rows, fname){ if(!rows||!rows.length){ alert('먼저 매칭하세요.'); return; } rows=req2Filter(rows); if(!rows.length){ alert('내려받을 행이 없습니다. (좌표 정상 행만 설정인데 매칭된 좌표가 없음)'); return; } req2Scopes(rows).forEach(function(s){ var parts=['﻿', REQ_CSV_HEADERS.map(reqCsvCell).join(',')+'\r\n']; for(var i=0;i<s.rows.length;i++){ var r=s.rows[i].slice(); r[0]=i+1; parts.push(r.map(reqCsvCell).join(',')+'\r\n'); } req2Save(new Blob(parts,{type:'text/csv;charset=utf-8'}), fname+s.suffix+'.csv'); }); }
 // 행 배열 → 엑셀(xlsx) 다운로드 (좌표필터·범위 반영)
 function req2Xlsx(rows, fname){ if(!rows||!rows.length){ alert('먼저 매칭하세요.'); return; } if(typeof XLSX==='undefined'){ alert('엑셀 라이브러리 로드 실패'); return; } rows=req2Filter(rows); if(!rows.length){ alert('내려받을 행이 없습니다. (좌표 정상 행만 설정인데 매칭된 좌표가 없음)'); return; } req2Scopes(rows).forEach(function(s){ var aoa=[REQ_CSV_HEADERS.slice()]; for(var i=0;i<s.rows.length;i++){ var r=s.rows[i].slice(); r[0]=i+1; aoa.push(r); } var ws=XLSX.utils.aoa_to_sheet(aoa), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'data'); XLSX.writeFile(wb, fname+s.suffix+'.xlsx'); }); }
+var REQ_POLY_HEADERS=REQ_CSV_HEADERS.concat(['건물군일련번호','건물일련번호','건물군폴리곤경위도','건물폴리곤경위도']);
+// 건물번호판 18컬럼 + 건물군/건물 폴리곤경위도 4컬럼 행 생성 (신청 통파일 폴리곤 직접 사용)
+function reqBuildingPolyRows(){ if(!reqBuildingFinal||!reqBuildingItems||!reqMaps)return null; var out=[]; for(var i=0;i<reqBuildingFinal.length;i++){ var base=reqBuildingFinal[i].slice(); var it=reqBuildingItems[i]||{}; var eqb=it.eqb||'', bul=it.bul||''; var eqbStr=eqb&&reqMaps.eqbPoly?reqPolyLatLon(reqMaps.eqbPoly.get(eqb)):'0'; var buldStr=bul&&reqMaps.buldPoly?reqPolyLatLon(reqMaps.buldPoly.get(bul)):'0'; out.push(base.concat([eqb||'0',bul||'0',eqbStr,buldStr])); } return out; }
+// 폴리곤 포함 CSV 다운로드 (전체, BOM+CRLF)
+function reqBuildingPolyCsv(){ var rows=reqBuildingPolyRows(); if(!rows||!rows.length){ alert('먼저 건물번호판을 매칭하세요.'); return; } var fname=req2Name('reqBuildingName','건물번호판_폴리곤포함'); var parts=['﻿', REQ_POLY_HEADERS.map(reqCsvCell).join(',')+'\r\n']; for(var i=0;i<rows.length;i++){ var r=rows[i].slice(); r[0]=i+1; parts.push(r.map(reqCsvCell).join(',')+'\r\n'); } req2Save(new Blob(parts,{type:'text/csv;charset=utf-8'}), fname+'.csv'); }
+// 폴리곤 포함 엑셀 다운로드 (전체)
+function reqBuildingPolyXlsx(){ var rows=reqBuildingPolyRows(); if(!rows||!rows.length){ alert('먼저 건물번호판을 매칭하세요.'); return; } if(typeof XLSX==='undefined'){ alert('엑셀 라이브러리 로드 실패'); return; } var fname=req2Name('reqBuildingName','건물번호판_폴리곤포함'); var aoa=[REQ_POLY_HEADERS.slice()]; for(var i=0;i<rows.length;i++){ var r=rows[i].slice(); r[0]=i+1; aoa.push(r); } var ws=XLSX.utils.aoa_to_sheet(aoa), wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'data'); XLSX.writeFile(wb, fname+'.xlsx'); }
+(function(){ var cb=document.getElementById('reqBuildingPolyCsv'), xb=document.getElementById('reqBuildingPolyXlsx'); if(cb)cb.addEventListener('click', reqBuildingPolyCsv); if(xb)xb.addEventListener('click', reqBuildingPolyXlsx); })();
 // 종류별 다운로드 버튼 1쌍 활성/비활성 + 클릭 연결
 function req2Bind(csvId, xlsxId, nameId, getter, def){ var c=document.getElementById(csvId), x=document.getElementById(xlsxId); if(c&&!c._bound){ c._bound=1; c.addEventListener('click', function(){ req2Csv(getter(), req2Name(nameId, def)); }); } if(x&&!x._bound){ x._bound=1; x.addEventListener('click', function(){ req2Xlsx(getter(), req2Name(nameId, def)); }); } var n=getter()?getter().length:0; if(c)c.disabled=!n; if(x)x.disabled=!n; }
 // 종류별 '저장내용: N건' 스팬 갱신
