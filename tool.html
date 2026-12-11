@@ -1382,6 +1382,10 @@ button{ margin-top:1px; margin-bottom:1px; }
                 <button id="roadNameplateSideStreetSpatialMatchButton" type="button">이면도로명판 설치현황 불러오기 및 매칭</button>
                 <span class="road-nameplate-import-label">설치현황 엑셀</span>
             </div>
+            <div class="road-nameplate-method-option">
+                <button id="m1HonorSpatialBtn" type="button">명예도로명판 설치현황 불러오기 및 매칭</button>
+                <span class="road-nameplate-import-label">설치현황 엑셀</span>
+            </div>
             <hr class="road-nameplate-method-divider">
             <h3 class="road-nameplate-method-section-title">도로명판 일괄변경(좌표들어있는파일) 엑셀과 매칭하기</h3>
             <div class="road-nameplate-method-option">
@@ -1411,6 +1415,18 @@ button{ margin-top:1px; margin-bottom:1px; }
                 <button id="roadNameplateSideStreetMatchButton" type="button">이면도로명판 설치현황 불러오기 및 매칭</button>
                 <span class="road-nameplate-import-label">설치현황 엑셀</span>
             </div>
+            <div class="road-nameplate-method-option">
+                <button id="m1HonorChangeBtn" type="button">명예도로명판 일괄변경 불러오기</button>
+                <span id="m1HonorCoordAvailability" class="road-nameplate-coordinate-availability" aria-live="polite"></span>
+                <span class="road-nameplate-import-label">일괄변경 엑셀</span>
+            </div>
+            <div class="road-nameplate-method-option">
+                <button id="m1HonorInstallBtn" type="button">명예도로명판 설치현황 불러오기 및 매칭</button>
+                <span class="road-nameplate-import-label">설치현황 엑셀</span>
+            </div>
+            <input type="file" id="m1HonorSpatialInput" accept=".xlsx,.xls" multiple hidden>
+            <input type="file" id="m1HonorChangeInput" accept=".xlsx,.xls" multiple hidden>
+            <input type="file" id="m1HonorInstallInput" accept=".xlsx,.xls" multiple hidden>
             <button id="roadNameplateMethodCloseButton" type="button">닫기</button>
         </div>
     </div>
@@ -3696,6 +3712,7 @@ button{ margin-top:1px; margin-bottom:1px; }
         var aggregateSelectedFacilityKeys = Object.create(null);
         var roadNameplateRows = [];
         var plannedRoadNameplateRows = [];
+        var honoraryRoadNameplateRows = []; var m1HonorCoord = new Map(); // 명예도로명판(전용 처리, 도로명판 리스트에 합침)
         var buildingNumberSelectedFile = null;
         var roadNameplateSelectedFile = null;
         var buildingNumberLargeInputConfirmedFile = null;
@@ -6235,8 +6252,69 @@ button{ margin-top:1px; margin-bottom:1px; }
         function getAllRoadNameplateRows() {
             return roadNameplateRows
                 .concat(plannedRoadNameplateRows)
-                .concat(sideStreetRoadNameplateRows);
+                .concat(sideStreetRoadNameplateRows)
+                .concat(honoraryRoadNameplateRows);
         }
+        // 명예도로명판 공간데이터(VBL_KAFF_HNRD_NMPL) DBF → 관리번호→GRS80 좌표맵
+        async function m1HonorSpatialCoordMap() {
+            var records = (spatialLayerCache['honorary-road-nameplate'] || []).filter(function(r) {
+                return r.success && r.sourceFile && r.outerEntry && r.components && r.components.dbf;
+            });
+            var cmap = new Map();
+            for (var k = 0; k < records.length; k++) {
+                var rec = records[k];
+                try {
+                    var nested = Number.isFinite(rec.outerEntry.localHeaderOffset)
+                        ? await retrySpatialOperation(function() { return readSpatialZipEntryBlob(rec.sourceFile, rec.outerEntry); })
+                        : rec.sourceFile;
+                    var dbfBlob = await retrySpatialOperation(function() { return readSpatialZipEntryBlob(nested, rec.components.dbf); });
+                    var buf = await dbfBlob.arrayBuffer();
+                    var m = reqHonorDbfCoordMap(buf);
+                    m.forEach(function(v, key) { cmap.set(key, v); });
+                } catch (e) { /* 한 레코드 실패해도 계속 */ }
+            }
+            return cmap;
+        }
+        // 명예 결과를 도로명판 리스트에 반영 + 미리보기/다운로드 갱신
+        function m1HonorApply(rows) {
+            honoraryRoadNameplateRows = rows || [];
+            try { renderRoadNameplatePreview(getSelectedRoadNameplateDownloadRows()); } catch (e) {}
+            try { updateRoadNameplateDownloadControls(); } catch (e) {}
+        }
+        (function() {
+            var sb = document.getElementById('m1HonorSpatialBtn'), si = document.getElementById('m1HonorSpatialInput');
+            var cb = document.getElementById('m1HonorChangeBtn'), ci = document.getElementById('m1HonorChangeInput');
+            var ib = document.getElementById('m1HonorInstallBtn'), ii = document.getElementById('m1HonorInstallInput');
+            var av = document.getElementById('m1HonorCoordAvailability');
+            if (sb && si) {
+                sb.addEventListener('click', function() { si.value = ''; si.click(); });
+                si.addEventListener('change', async function() {
+                    var fs = Array.prototype.slice.call(si.files || []); if (!fs.length) return;
+                    try {
+                        var cmap = await m1HonorSpatialCoordMap();
+                        if (!cmap.size) { alert('명예도로명판 공간데이터(MAP 통파일 안 VBL_KAFF_HNRD_NMPL)를 먼저 불러오세요. 없으면 아래 일괄변경으로 하세요.'); return; }
+                        var res = await reqHonorRows(fs, cmap); m1HonorApply(res.rows);
+                        alert('명예도로명판 ' + res.rows.length + '건 · 공간데이터 좌표매칭 ' + res.okXY + '건. 도로명판 리스트에 합쳐졌습니다.');
+                    } catch (e) { alert('⚠ ' + e.message); }
+                });
+            }
+            if (cb && ci) {
+                cb.addEventListener('click', function() { ci.value = ''; ci.click(); });
+                ci.addEventListener('change', async function() {
+                    var fs = Array.prototype.slice.call(ci.files || []); if (!fs.length) return;
+                    try { m1HonorCoord = await reqHonorCoordMap(fs); if (av) av.textContent = '좌표 ' + m1HonorCoord.size.toLocaleString() + '건' + (fs.length > 1 ? (' (' + fs.length + '개 합침)') : ''); }
+                    catch (e) { if (av) av.textContent = '⚠ ' + e.message; }
+                });
+            }
+            if (ib && ii) {
+                ib.addEventListener('click', function() { if (!m1HonorCoord.size) { if (av) av.textContent = '⚠ 먼저 명예 일괄변경(좌표)을 불러오세요'; return; } ii.value = ''; ii.click(); });
+                ii.addEventListener('change', async function() {
+                    var fs = Array.prototype.slice.call(ii.files || []); if (!fs.length) return;
+                    try { var res = await reqHonorRows(fs, m1HonorCoord); m1HonorApply(res.rows); alert('명예도로명판 ' + res.rows.length + '건 · 좌표매칭 ' + res.okXY + '건. 도로명판 리스트에 합쳐졌습니다.'); }
+                    catch (e) { alert('⚠ ' + e.message); }
+                });
+            }
+        })();
 
         function updateInstallationDownloadModeControls() {
             var modeInputs = document.querySelectorAll('input[name="buildingNumberDownloadMode"]');
@@ -14522,6 +14600,13 @@ async function req2InstallLoad(file, key){
     bindCoord('reqBaseChange','base'); bindInstall('reqBaseInstall','base');
     bindCoord('reqGuideChange','guide'); bindInstall('reqGuideInstall','guide');
 })();
+// ===== 명예도로명판 공용 순수함수(①②공용, 상태 안 씀) =====
+// 명예 일괄변경 여러파일 → Map(주소정보시설관리번호 → [x,y] 5179)
+async function reqHonorCoordMap(files){ files=Array.isArray(files)?files:[files]; var m=new Map(); for(var f=0;f<files.length;f++){ var aoa=await reqReadAoa(files[f]); var hr=reqFindHeaderRow(aoa,'X좌표 값'); if(hr<0)hr=reqFindHeaderRow(aoa,'주소정보시설 관리번호'); if(hr<0)throw new Error('명예 일괄변경 엑셀이 아닙니다(X좌표 값 열 없음).'); var H=(aoa[hr]||[]).map(function(x){return String(x).trim();}); var si=req2Col(H,['주소정보시설 관리번호','주소정보시설관리번호','시설물 관리번호']), xi=req2Col(H,['X좌표 값','X좌표값','X좌표']), yi=req2Col(H,['Y좌표 값','Y좌표값','Y좌표']); if(si<0||xi<0||yi<0)throw new Error('관리번호·X·Y좌표 열을 찾지 못했습니다.'); for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var s=String(r[si]||'').trim(); var x=parseFloat(r[xi]),y=parseFloat(r[yi]); if(s&&isFinite(x)&&isFinite(y)&&x&&y)m.set(s,[x,y]); } } return m; }
+// 명예 공간데이터 DBF(arraybuffer) → Map(AIF_MGNO → [GRS80_X, GRS80_Y] 5179)
+function reqHonorDbfCoordMap(buf){ var rows=reqParseDbf(buf), m=new Map(); for(var i=0;i<rows.length;i++){ var o=rows[i]; var ser=String(o.AIF_MGNO||o.RDFC_MGNO||'').replace(/\u0000/g,'').trim(); var x=parseFloat(String(o.GRS80_XCRD||o.XCRD_VL||'').replace(/\u0000/g,'')), y=parseFloat(String(o.GRS80_YCRD||o.YCRD_VL||'').replace(/\u0000/g,'')); if(ser&&isFinite(x)&&isFinite(y)&&x&&y)m.set(ser,[x,y]); } return m; }
+// 명예 설치현황 여러파일 + 좌표맵 → 18컬럼 행 (명예 양식: 한글도로명+명예방향코드). {rows, okXY}
+async function reqHonorRows(installFiles, coordMap){ var aoa=await reqReadAoaMerged(installFiles,'한글도로명'); var hr=reqFindHeaderRow(aoa,'한글도로명'); if(hr<1)hr=reqFindHeaderRow(aoa,'주소정보시설관리번호'); if(hr<1)throw new Error('명예 설치현황 엑셀이 아닙니다.'); var H=reqCombineHeader(aoa,hr), ix=function(cs){return req2Col(H,cs);}; var ciSer=ix(['주소정보시설관리번호']), ciSeq=ix(['No']), ciSt=ix(['설치상태코드명','설치상태코드','설치상태']), ciW=ix(['주소정보시설가로값','가로값','가로']), ciH=ix(['주소정보시설세로값','세로값','세로']); var h2=ix(['한글도로명']), hdir=ix(['명예도로명판방향코드명','명예도로명판방향코드','도로명판방향코드명','도로명판방향코드']), hu=ix(['주소정보시설사용대상코드명','주소정보시설사용대상코드','사용대상']), hf=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']); if(ciSer<0)throw new Error('주소정보시설관리번호 열을 찾지 못했습니다.'); var rows=[], okXY=0; for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var ser=String(r[ciSer]||'').trim(); if(!ser)continue; var c=coordMap&&coordMap.get(ser), pt=[0,0], p5179=null; if(c){p5179=c;pt=reqToWgs(c);okXY++;} var st=T_(r[ciSt]), seq=String(r[ciSeq]||'').trim(), front=T_(r[h2]), use=T_(r[hu]), fac=T_(r[hf]), dir=T_(r[hdir]); var name='명예도로명판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st; rows.push([rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,'명예도로명판',NUM_(r[ciW]),NUM_(r[ciH]),'없음',dir,'','점검전']); } return {rows:rows, okXY:okXY}; }
 // ===== ①번(감독관) 건물·사물 미매칭 좌표 보완 — ②번 엔진 재사용, 통파일에서 맵 구성 =====
 var m1SpatialFile=null, m1Maps=null; // ①번이 불러온 공간데이터 통파일 / 거기서 만든 기초구간·읍면동 맵
 // 통파일에서 기초구간·도로구간·읍면동 맵 1회 구성(캐시)
