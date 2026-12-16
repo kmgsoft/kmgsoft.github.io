@@ -14738,7 +14738,7 @@ async function m1FillMissing(rows, kind){
         if(!wgs && allowGeo && pa){ var ll=await reqGeocode((sigName?sigName+' ':'')+pa.road+' '+pa.main); if(ll){ wgs=ll; flag=REQ_FLAG_KAIS; try{ p5179=proj4('EPSG:4326','EPSG:5179',[ll[1],ll[0]]); }catch(e){} } await new Promise(function(res){setTimeout(res,120);}); }
         if(!wgs && pa && maps){ var e=reqEstimateSection(pa.road,pa.main,maps); if(e){ p5179=e; wgs=reqToWgs(e); } flag=REQ_FLAG_KAIS; }
         if(!wgs) flag=REQ_FLAG_KAIS;
-        if(wgs){ row[1]=wgs[0]; row[2]=wgs[1]; if(!String(row[16]||'').trim()){ var emd=reqEmdName(p5179,maps); if(emd)row[16]=emd; } }
+        if(wgs){ row[1]=wgs[0]; row[2]=wgs[1]; row.spatialMatched=true; if(!String(row[16]||'').trim()){ var emd=reqEmdName(p5179,maps); if(emd)row[16]=emd; } }
         if(flag){ if(String(row[5]).indexOf(flag)<0)row[5]=String(row[5])+flag; if(String(row[17]).indexOf(flag)<0)row[17]=String(row[17])+flag; }
         changed++;
     }
