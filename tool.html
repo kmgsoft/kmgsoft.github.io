@@ -6290,8 +6290,23 @@ button{ margin-top:1px; margin-bottom:1px; }
             return cmap;
         }
         // 명예 결과를 도로명판 리스트에 반영 + 미리보기/다운로드 갱신
-        function m1HonorApply(rows) {
+        async function m1HonorApply(rows) {
             honoraryRoadNameplateRows = rows || [];
+            // 읍면동(16열) 채우기 — 저장내용 '정상' 집계에 필요 (명예 양식엔 읍면동 없음)
+            try {
+                var maps = await m1EnsureMaps();
+                if (maps) {
+                    for (var i = 0; i < honoraryRoadNameplateRows.length; i++) {
+                        var row = honoraryRoadNameplateRows[i];
+                        if (row.spatialMatched && !String(row[16] || '').trim()) {
+                            try { var p = proj4('EPSG:4326', 'EPSG:5179', [row[2], row[1]]); var emd = reqEmdName(p, maps); if (emd) row[16] = emd; } catch (e) {}
+                        }
+                    }
+                }
+            } catch (e) {}
+            // 명예 팝업 버튼 녹색(매칭된 행이 있으면)
+            var matched = honoraryRoadNameplateRows.some(function(r) { return r.spatialMatched; });
+            ['m1HonorSpatialBtn', 'm1HonorInstallBtn'].forEach(function(id) { var b = document.getElementById(id); if (b) b.classList.toggle('is-loaded', matched); });
             try { renderRoadNameplatePreview(getSelectedRoadNameplateDownloadRows()); } catch (e) {}
             try { updateRoadNameplateDownloadControls(); } catch (e) {}
         }
@@ -6307,7 +6322,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                     try {
                         var cmap = await m1HonorSpatialCoordMap();
                         if (!cmap.size) { alert('명예도로명판 공간데이터(MAP 통파일 안 VBL_KAFF_HNRD_NMPL)를 먼저 불러오세요. 없으면 아래 일괄변경으로 하세요.'); return; }
-                        var res = await reqHonorRows(fs, cmap); m1HonorApply(res.rows);
+                        var res = await reqHonorRows(fs, cmap); await m1HonorApply(res.rows);
                         alert('명예도로명판 ' + res.rows.length + '건 · 공간데이터 좌표매칭 ' + res.okXY + '건. 도로명판 리스트에 합쳐졌습니다.');
                     } catch (e) { alert('⚠ ' + e.message); }
                 });
@@ -6324,7 +6339,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                 ib.addEventListener('click', function() { if (!m1HonorCoord.size) { if (av) av.textContent = '⚠ 먼저 명예 일괄변경(좌표)을 불러오세요'; return; } ii.value = ''; ii.click(); });
                 ii.addEventListener('change', async function() {
                     var fs = Array.prototype.slice.call(ii.files || []); if (!fs.length) return;
-                    try { var res = await reqHonorRows(fs, m1HonorCoord); m1HonorApply(res.rows); alert('명예도로명판 ' + res.rows.length + '건 · 좌표매칭 ' + res.okXY + '건. 도로명판 리스트에 합쳐졌습니다.'); }
+                    try { var res = await reqHonorRows(fs, m1HonorCoord); await m1HonorApply(res.rows); alert('명예도로명판 ' + res.rows.length + '건 · 좌표매칭 ' + res.okXY + '건. 도로명판 리스트에 합쳐졌습니다.'); }
                     catch (e) { alert('⚠ ' + e.message); }
                 });
             }
@@ -7261,6 +7276,12 @@ button{ margin-top:1px; margin-bottom:1px; }
                     label: '이면도로명판',
                     rows: sideStreetRoadNameplateRows,
                     statistics: roadNameplateLoadStatistics.sideStreet
+                },
+                {
+                    key: 'honorary',
+                    label: '명예도로명판',
+                    rows: honoraryRoadNameplateRows,
+                    statistics: null
                 }
             ].filter(function(dataset) {
                 return dataset.rows.length > 0;
@@ -7906,7 +7927,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                         var honorCoordFiles = honorFiles.filter(function(f){ return /일괄변경/.test(f.name); });
                         var honorInstallFiles = honorFiles.filter(function(f){ return !/일괄변경|일괄등록/.test(f.name); });
                         if (honorCoordFiles.length) { var hcm = await reqHonorCoordMap(honorCoordFiles); hcm.forEach(function(v,k){ honorCmap.set(k,v); }); }
-                        if (honorInstallFiles.length) { var hres = await reqHonorRows(honorInstallFiles, honorCmap); honoraryRoadNameplateRows = hres.rows; }
+                        if (honorInstallFiles.length) { var hres = await reqHonorRows(honorInstallFiles, honorCmap); await m1HonorApply(hres.rows); }
                     } catch (honorErr) { errors.push('명예도로명판: ' + honorErr.message); }
                 }
             }
