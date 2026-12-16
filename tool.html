@@ -100,6 +100,7 @@
             color: #b00020;
         }
         #spatialDataControls,
+        #reqSpatialControls,
         #buildingNumberControls,
         .installationDatasetControls,
         #aggregateDownloadControls,
@@ -441,14 +442,16 @@
         #sideStreetRoadNameplateCoordinateStatus.is-error {
             color: #b00020;
         }
-        #installationCommonControls {
+        #installationCommonControls,
+        #req2CommonControls {
             align-items: center;
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
             margin: 8px 0 4px;
         }
-        #installationCommonControls > div {
+        #installationCommonControls > div,
+        #req2CommonControls > div {
             align-items: center;
             border-bottom: 1px solid #bbb;
             display: flex;
@@ -795,9 +798,9 @@ input[type="text"]:focus, input[type="number"]:focus, select:focus{ border-color
 label{ font-size:14px; color:var(--kmg-sub); }
 /* ── 기능군 카드(박스) : 기존 컨테이너에 CSS만 ── */
 #appTitleRow{ background:var(--kmg-card); border:1px solid var(--kmg-line); border-radius:var(--kmg-radius); box-shadow:var(--kmg-shadow); padding:10px 14px; margin-bottom:8px; }
-#legacyControls, #spatialDataControls, #sectionDownloadDetails, #installationCommonControls, #aggregateFacilityLoadSection, #buildingNumberControls, #buildingNumberPolygonDetails, .installationDatasetControls, #editedFacilityCsvControls, #reqSpatialControls, #reqSectionDl{ background:var(--kmg-card); border:1px solid var(--kmg-line); border-radius:var(--kmg-radius); box-shadow:var(--kmg-shadow); padding:9px 12px; margin:7px 0; }
+#legacyControls, #spatialDataControls, #sectionDownloadDetails, #installationCommonControls, #aggregateFacilityLoadSection, #buildingNumberControls, #buildingNumberPolygonDetails, .installationDatasetControls, #editedFacilityCsvControls, #reqSpatialControls, #reqSectionDl, #req2CommonControls, #reqAggSection{ background:var(--kmg-card); border:1px solid var(--kmg-line); border-radius:var(--kmg-radius); box-shadow:var(--kmg-shadow); padding:9px 12px; margin:7px 0; }
 fieldset#installationCommonControls{ }
-#installationCommonControls legend{ font-weight:700; color:var(--kmg-text); padding:0 6px; }
+#installationCommonControls legend, #req2CommonControls legend{ font-weight:700; color:var(--kmg-text); padding:0 6px; }
 details > summary{ cursor:pointer; font-weight:700; color:var(--kmg-text); padding:4px 0; }
 /* 섹션 제목 */
 .facility-task-heading{ font-size:15px; font-weight:800; color:var(--kmg-text); margin:12px 0 4px; padding-left:9px; border-left:4px solid #1565c0; }
@@ -847,11 +850,11 @@ tr:nth-child(even) td{ background:#fafbfc; }
   th,td{ padding:6px 7px; font-size:12px; }
 }
 .facility-download-name label{ white-space:nowrap; flex-shrink:0; }
-#legacyControls, #spatialDataControls, #sectionDownloadDetails, #installationCommonControls, #aggregateFacilityLoadSection, #buildingNumberControls, #buildingNumberPolygonDetails, .installationDatasetControls, #editedFacilityCsvControls, #reqSpatialControls, #reqSectionDl{ padding:5px 12px; margin:4px 0; }
+#legacyControls, #spatialDataControls, #sectionDownloadDetails, #installationCommonControls, #aggregateFacilityLoadSection, #buildingNumberControls, #buildingNumberPolygonDetails, .installationDatasetControls, #editedFacilityCsvControls, #reqSpatialControls, #reqSectionDl, #req2CommonControls, #reqAggSection{ padding:5px 12px; margin:4px 0; }
 .facility-task-heading{ margin:8px 0 3px; }
 .kmg-legend-note{ font-weight:400; font-size:12.5px; color:var(--kmg-sub); margin-left:6px; }
 #downloadScopeMultipleFilesNotice{ font-size:11.5px; font-weight:600; }
-#legacyControls, #spatialDataControls, #sectionDownloadDetails, #installationCommonControls, #aggregateFacilityLoadSection, #buildingNumberControls, #buildingNumberPolygonDetails, .installationDatasetControls, #editedFacilityCsvControls, #reqSpatialControls, #reqSectionDl{ padding-top:3px; padding-bottom:3px; margin:3px 0; }
+#legacyControls, #spatialDataControls, #sectionDownloadDetails, #installationCommonControls, #aggregateFacilityLoadSection, #buildingNumberControls, #buildingNumberPolygonDetails, .installationDatasetControls, #editedFacilityCsvControls, #reqSpatialControls, #reqSectionDl, #req2CommonControls, #reqAggSection{ padding-top:3px; padding-bottom:3px; margin:3px 0; }
 button{ margin-top:2px; margin-bottom:2px; }
 .facility-task-heading{ margin:6px 0 2px; }
 #legacyControls, #spatialDataControls, #sectionDownloadDetails, #installationCommonControls, #aggregateFacilityLoadSection, #buildingNumberControls, #buildingNumberPolygonDetails, .installationDatasetControls, #editedFacilityCsvControls{ padding-top:1px; padding-bottom:1px; margin:2px 0; }
@@ -1099,25 +1102,25 @@ button{ margin-top:1px; margin-bottom:1px; }
     <summary class="mode-summary">② 승인(신청) 공간데이터로 매칭 — 주소기반산업지원서비스에서 승인받아 받은 자료 (건물번호판·사물주소판 일부는 위치 부정확할 수 있음)</summary>
     <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 신청 공간데이터(통파일)로 매칭합니다. 신청 통파일엔 주출입구·기초구간만 있고 시설물 '판' 레이어가 없어서: <b>건물번호판</b>=설치현황 출입구관리번호→신청 주출입구, <b>사물주소판</b>=사물주소 조회 엑셀 좌표, <b>도로명판·기초번호판·안내판</b>=일괄변경 엑셀(좌표 들어있음)로 매칭합니다. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 찍고 이름·점검내용에 <b>__위치불명확</b>/<b>__위치불명확카이스검색추천</b> 표시(후자는 앱에서 카이스 검색 안내).</div>
     <div id="reqDownloadBrowserNote" style="font-size:12px;color:#888;margin:4px 0;">PC Chrome·Edge 권장 · 브라우저 기본 다운로드 위치로 저장</div>
-    <div class="facility-task-heading">다운로드 설정 <span style="font-weight:400;font-size:12px;color:#888;">· 전체로 다운로드해도 앱에서 읍면동 등 조건별로 나눠 쓸 수 있습니다</span></div>
+    <fieldset id="req2CommonControls"><legend>다운로드 설정 <span class="kmg-legend-note">· 전체로 다운로드해도 앱에서 읍면동 등 조건별로 나눠 쓸 수 있습니다</span></legend>
     <div class="req-row">읍면동 기준: <label><input type="radio" name="req2DongBasis" value="법정동" checked> 법정동</label> &nbsp; <label><input type="radio" name="req2DongBasis" value="행정동"> 행정동</label> <span style="font-size:12px;color:#888;">(신청 데이터는 법정동 읍면동 경계만 제공)</span></div>
     <div class="req-row">다운로드 범위: <label><input type="radio" name="req2Scope" value="all" checked> 전체</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_merge"> 읍면동(동지역 전체)</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_detail"> 읍면동(동지역 상세)</label></div>
     <div class="req-row" style="color:#c62828;font-size:12px;">읍면동별 다운로드 시 브라우저 창 상단의 '여러 파일 다운로드 허용'을 눌러주세요.</div>
     <div class="req-row" style="font-size:12px;color:#888;">2번은 읍·면별로 나누고 '동'으로 끝나는 지역은 동전체 파일 하나로 묶습니다. 3번은 읍면동 이름별로 나눕니다.</div>
-    <div class="req-row" id="req2CoordFilterRow" style="opacity:.5;">좌표: <label><input type="radio" name="req2CoordFilter" value="valid" checked disabled> 좌표 정상 행만</label> &nbsp; <label><input type="radio" name="req2CoordFilter" value="all" disabled> 미매칭/좌표 오류 포함 (좌표 0)</label></div>
+    <div class="req-row" id="req2CoordFilterRow" style="opacity:.5;">좌표: <label><input type="radio" name="req2CoordFilter" value="valid" checked disabled> 좌표 정상 행만</label> &nbsp; <label><input type="radio" name="req2CoordFilter" value="all" disabled> 미매칭/좌표 오류 포함 (좌표 0)</label></div></fieldset>
     <hr class="kmg-sep">
     <div id="reqSpatialControls"><button id="reqSpatialBtn" type="button">공간데이터 불러오기</button> <span style="color:#555;">신청 공간데이터(MAP) 전체 압축 통파일(zip)</span> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
     <input type="file" id="reqSpatialZip" accept=".zip" hidden>
     <div class="req-detail" id="reqSpatialDetail"></div>
     <details id="reqSectionDl"><summary>기초구간·도로구간 개별 다운로드 (신청 통파일 안의 기초구간·도로구간을 따로 받을 때. 보통 앱이 통파일을 바로 불러오므로 필요시만)</summary>
-      <div class="req-row" style="padding-left:10px;">기초구간 파일명: <input id="reqBasicSecName" type="text" placeholder="기초구간" autocomplete="off"> <button id="reqBasicSecCsv" type="button" disabled>기초구간 CSV 다운로드</button> <span id="reqBasicSecStatus" style="font-size:12px;color:#888;">공간데이터를 불러오면 사용할 수 있습니다.</span></div>
-      <div class="req-row" style="padding-left:10px;">도로구간 파일명: <input id="reqRoadSecName" type="text" placeholder="도로구간" autocomplete="off"> <button id="reqRoadSecCsv" type="button" disabled>도로구간 CSV 다운로드</button></div>
+      <div class="section-download-row"><label for="reqBasicSecName">기초구간 파일명:</label> <input id="reqBasicSecName" type="text" placeholder="기초구간" autocomplete="off"> <button id="reqBasicSecCsv" type="button" disabled>기초구간 CSV 다운로드</button> <span id="reqBasicSecStatus" class="section-download-status">공간데이터를 불러오면 사용할 수 있습니다.</span></div>
+      <div class="section-download-row"><label for="reqRoadSecName">도로구간 파일명:</label> <input id="reqRoadSecName" type="text" placeholder="도로구간" autocomplete="off"> <button id="reqRoadSecCsv" type="button" disabled>도로구간 CSV 다운로드</button></div>
     </details>
     <hr class="kmg-sep">
-    <div class="facility-task-heading">주소정보시설물 한꺼번에 불러오는 작업</div>
+    <div id="reqAggSection"><div class="facility-task-heading">주소정보시설물 한꺼번에 불러오는 작업</div>
     <div class="req-row"><button id="reqAllLoadBtn" type="button">주소정보시설물 전체 불러오기</button> <span style="font-size:12px;color:#888;">· 건물·사물·일괄변경·설치현황 파일을 한 번에 골라 자동 분류해 불러옵니다</span></div>
     <div class="req-detail" id="reqAllLoadDetail"></div>
-    <div class="req-row" style="margin-top:4px;">통합 파일명: <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <button id="reqDownloadXlsxBtn" type="button" disabled>전체 통합 엑셀 다운로드</button> <button id="reqAggBtn" type="button">주소정보시설물 합본 다운로드(선택)</button> <span id="reqDownloadInfo" style="color:#888;"></span></div>
+    <div class="req-row" style="margin-top:4px;">통합 파일명: <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <button id="reqDownloadXlsxBtn" type="button" disabled>전체 통합 엑셀 다운로드</button> <button id="reqAggBtn" type="button">주소정보시설물 합본 다운로드(선택)</button> <span id="reqDownloadInfo" style="color:#888;"></span></div></div>
     <input type="file" id="reqAllLoadInput" accept=".xlsx,.xls" multiple hidden>
     <hr class="kmg-sep">
     <div class="facility-task-heading">주소정보시설물 따로따로 불러오는 작업 <span style="font-weight:400;font-size:12px;color:#888;">(공간데이터 먼저)</span></div>
