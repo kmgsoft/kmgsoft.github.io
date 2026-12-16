@@ -159,6 +159,20 @@
         .installationDatasetControls .saved-contents {
             overflow-wrap: anywhere;
         }
+        /* 결과(저장내용)를 버튼 줄 우측이 아니라 아래줄 전체폭에 작게 (②처럼) */
+        #buildingNumberControls > .saved-contents,
+        .installationDatasetControls > .saved-contents {
+            grid-column: 1 / -1;
+            justify-self: start;
+            width: auto;
+            max-width: 100%;
+            font-size: 0.78em;
+        }
+        #buildingNumberControls > button.saved-contents:not(:disabled),
+        .installationDatasetControls > button.saved-contents:not(:disabled) {
+            min-height: 0;
+            padding: 4px 24px 4px 8px;
+        }
         button.saved-contents {
             background: transparent;
             border: 0;
