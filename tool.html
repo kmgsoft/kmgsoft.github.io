@@ -14494,7 +14494,12 @@ function req2OpenAggPopup(){
     var sel={};
     var status=document.createElement('div'); status.style.cssText='margin:8px 0;color:#555;font-size:13px';
     function updStatus(){ var names=facs.filter(function(f){return sel[f[0]];}).map(function(f){return f[0];}); status.textContent=names.length?('선택: '+names.join(', ')):'선택한 시설물 없음'; }
-    facs.forEach(function(f){ var rows=f[1](), n=rows?rows.length:0, btn=document.createElement('button'); btn.type='button'; btn.textContent=f[0]+' — '+(n?(n.toLocaleString()+'건'):'자료없음 · 다운로드 불가'); if(!n){ btn.classList.add('is-unavailable'); btn.disabled=true; } else { sel[f[0]]=true; btn.classList.add('is-selected'); btn.addEventListener('click', function(){ if(sel[f[0]]){ sel[f[0]]=false; btn.classList.remove('is-selected'); } else { sel[f[0]]=true; btn.classList.add('is-selected'); } updStatus(); }); } grid.appendChild(btn); });
+    // 각 시설물 행에서 오류 건수(위치플래그·좌표0/빈값)
+    function req2ErrCount(rows){ if(!rows)return 0; var e=0; for(var i=0;i<rows.length;i++){ var r=rows[i]; var nm=String(r[5]||''), pk=String(r[17]||''), la=String(r[1]==null?'':r[1]).trim(), lo=String(r[2]==null?'':r[2]).trim(); if(nm.indexOf('__위치')>=0||pk.indexOf('__위치')>=0||la===''||la==='0'||lo===''||lo==='0')e++; } return e; }
+    facs.forEach(function(f){ var rows=f[1](), n=rows?rows.length:0, err=req2ErrCount(rows), norm=n-err, btn=document.createElement('button'); btn.type='button';
+        if(!n){ btn.textContent=f[0]+' — 자료없음 · 다운로드 불가'; btn.classList.add('is-unavailable'); btn.disabled=true; }
+        else { btn.textContent=f[0]+' — 정상 '+norm.toLocaleString()+'건, 오류 '+err.toLocaleString()+'건'; if(err>0){ sel[f[0]]=false; btn.classList.add('is-coordinate-warning'); } else { sel[f[0]]=true; btn.classList.add('is-selected'); } btn.addEventListener('click', function(){ if(sel[f[0]]){ sel[f[0]]=false; btn.classList.remove('is-selected'); } else { sel[f[0]]=true; btn.classList.add('is-selected'); } updStatus(); }); }
+        grid.appendChild(btn); });
     b.appendChild(status); updStatus();
     var info=document.createElement('p'); info.style.cssText='font-size:12.5px;color:#888;margin:8px 0;white-space:pre-line'; info.textContent='좌표 정상 행만 합본에 포함됩니다. 미매칭 행은 제외됩니다.\n중복·누락 일련번호로 매칭 단계에서 제외된 원본 행은 합본에 포함되지 않습니다.'; b.appendChild(info);
     var nameWrap=document.createElement('div'); nameWrap.style.cssText='margin:10px 0'; nameWrap.innerHTML='합본 파일명: <input type="text" id="reqAggName" placeholder="주소정보시설물_합본" style="padding:2px 6px">'; b.appendChild(nameWrap);
