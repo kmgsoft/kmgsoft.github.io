@@ -14542,6 +14542,8 @@ async function reqAllLoad(files){
     if(typeof reqUpdateDownload==='function')reqUpdateDownload();
     if(btn && log.some(function(x){return /✓/.test(x);}))btn.classList.add('is-loaded');
     } finally { req2Load(false); }
+    var tot=[reqBuildingFinal,reqObjectFinal,req2RoadFinal,req2BaseFinal,req2GuideFinal].reduce(function(s,a){return s+(a?a.length:0);},0);
+    try{ alert('주소정보시설물 전체 불러오기 결과\n\n'+log.join('\n')+'\n──────────\n합계 '+tot.toLocaleString()+'건'+(tot?'\n\n아래 「전체 통합 CSV/엑셀 다운로드」 또는 「합본 다운로드」로 받으세요.':'\n\n※ 불러온 자료 없음. 확인하세요:\n· 파일명에 종류가 들어있는지(건물번호판·도로명판·기초번호판·주소정보안내판·사물)\n· 도로명판·기초번호판·안내판은 「일괄변경」 파일도 같이 선택했는지\n· 사물주소판은 「사물…조회」 엑셀도 같이 선택했는지\n· 건물번호판은 공간데이터(zip)를 먼저 불러왔는지')); }catch(e){}
 }
 function reqCoordHas(key){ return reqCoordExists(key); }
 function reqCoordExists(key){ try{ return !!(req2Coord[key]&&req2Coord[key].size); }catch(e){ return false; } }
