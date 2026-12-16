@@ -14586,7 +14586,7 @@ async function reqAllLoad(files){
 }
 function reqCoordHas(key){ return reqCoordExists(key); }
 function reqCoordExists(key){ try{ return !!(req2Coord[key]&&req2Coord[key].size); }catch(e){ return false; } }
-(function(){ var b=document.getElementById('reqAllLoadBtn'), ip=document.getElementById('reqAllLoadInput'); if(b&&ip){ b.addEventListener('click',function(){ ip.click(); }); ip.addEventListener('change',function(){ var fs=ip.files; ip.value=''; if(fs&&fs.length)reqAllLoad(fs); }); } })();
+(function(){ var b=document.getElementById('reqAllLoadBtn'), ip=document.getElementById('reqAllLoadInput'); if(b&&ip){ b.addEventListener('click',function(){ ip.click(); }); ip.addEventListener('change',function(){ var fs=Array.prototype.slice.call(ip.files||[]); ip.value=''; if(fs.length)reqAllLoad(fs); }); } })();
 // 공간데이터 불러오기 버튼 → 숨은 zip 입력
 (function(){ var sb=document.getElementById('reqSpatialBtn'); if(sb)sb.addEventListener('click', function(){ var i=document.getElementById('reqSpatialZip'); if(i)i.click(); }); })();
 // 편집본 엑셀(앱 18컬럼) 불러와 CSV로 재출력
