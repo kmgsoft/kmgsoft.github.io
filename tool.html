@@ -14468,7 +14468,7 @@ function reqBuildingPolyXlsx(){ var rows=reqBuildingPolyRows(); if(!rows||!rows.
 // 종류별 다운로드 버튼 1쌍 활성/비활성 + 클릭 연결
 function req2Bind(csvId, xlsxId, nameId, getter, def){ var c=document.getElementById(csvId), x=document.getElementById(xlsxId); if(c&&!c._bound){ c._bound=1; c.addEventListener('click', function(){ req2Csv(getter(), req2Name(nameId, def)); }); } if(x&&!x._bound){ x._bound=1; x.addEventListener('click', function(){ req2Xlsx(getter(), req2Name(nameId, def)); }); } var n=getter()?getter().length:0; if(c)c.disabled=!n; if(x)x.disabled=!n; }
 // 종류별 '저장내용: N건' 스팬 갱신
-function req2SetSaved(id, arr){ var el=document.getElementById(id); if(!el)return; var n=arr&&arr.length?arr.length:0; var normal=arr?arr.filter(function(r){return Number(r[1])!==0||Number(r[2])!==0;}).length:0; var err=n-normal; el.textContent='저장내용: '+(n?('정상 '+normal.toLocaleString()+'건, 오류 '+err.toLocaleString()+'건'):'없음'); el.classList.toggle('is-loaded', n>0); if(el.tagName==='BUTTON')el.disabled=(n===0); }
+function req2SetSaved(id, arr, dup){ var el=document.getElementById(id); if(!el)return; var n=arr&&arr.length?arr.length:0; var normal=arr?arr.filter(function(r){return Number(r[1])!==0||Number(r[2])!==0;}).length:0; var err=n-normal; el.textContent='저장내용: '+(n?('정상 '+normal.toLocaleString()+'건, 오류 '+err.toLocaleString()+'건'+(dup?', 중복 '+dup.toLocaleString()+'건 제외':'')):'없음'); el.classList.toggle('is-loaded', n>0); if(el.tagName==='BUTTON')el.disabled=(n===0); }
 // ② 저장내용 버튼 클릭 → 상세(req-detail) 토글 (①처럼 클릭해서 상세 보기)
 (function(){ if(typeof document==='undefined')return; document.addEventListener('click', function(ev){ var b=ev.target.closest&&ev.target.closest('.req2-saved'); if(!b)return; var d=document.getElementById(b.getAttribute('data-req-detail')); if(d) d.style.display=(d.style.display==='block')?'none':'block'; }); })();
 // 다운로드 버튼 상태 갱신(종류별 + 전체)
@@ -14478,7 +14478,7 @@ function reqUpdateDownload(){
     req2Bind('reqRoadCsv','reqRoadXlsx','reqRoadName',function(){return req2RoadFinal;},'도로명판');
     req2Bind('reqBaseCsv','reqBaseXlsx','reqBaseName',function(){return req2BaseFinal;},'기초번호판');
     req2Bind('reqGuideCsv','reqGuideXlsx','reqGuideName',function(){return req2GuideFinal;},'주소정보안내판');
-    req2SetSaved('reqBuildingStatus',reqBuildingFinal); req2SetSaved('reqObjStatus',reqObjectFinal); req2SetSavedRoad(); req2SetSaved('reqBaseStatus',req2BaseFinal); req2SetSaved('reqGuideStatus',req2GuideFinal);
+    req2SetSaved('reqBuildingStatus',reqBuildingFinal); req2SetSaved('reqObjStatus',reqObjectFinal); req2SetSavedRoad(); req2SetSaved('reqBaseStatus',req2BaseFinal,(req2Dup&&req2Dup.base)||0); req2SetSaved('reqGuideStatus',req2GuideFinal,(req2Dup&&req2Dup.guide)||0);
     // 불러오기 버튼 녹색(①처럼) — 자료 있으면 is-loaded (개별·전체 공통)
     [['reqBuildingBtn',reqBuildingFinal],['reqObjBtn',reqObjectFinal],['reqRoadBtn',req2RoadFinal],['reqBaseBtn',req2BaseFinal],['reqGuideBtn',req2GuideFinal]].forEach(function(p){ var el=document.getElementById(p[0]); if(el)el.classList.toggle('is-loaded', !!(p[1]&&p[1].length)); });
     var info=document.getElementById('reqDownloadInfo');
@@ -14488,7 +14488,7 @@ function reqUpdateDownload(){
     var cfRow=document.getElementById('req2CoordFilterRow'); document.querySelectorAll('input[name="req2CoordFilter"]').forEach(function(r){ r.disabled=!tot; }); if(cfRow)cfRow.style.opacity=tot?'1':'.5';
 }
 // 도로명판 저장내용은 종류별로 따로 표기(①처럼): 일반·예고·이면·명예
-function req2SetSavedRoad(){ var el=document.getElementById('reqRoadStatus'); if(!el)return; var types=[['일반도로명판','road_gen'],['예고용도로명판','road_planned'],['이면도로명판','road_side'],['명예도로명판','road_honor']]; var parts=[], tot=0; types.forEach(function(t){ var rows=(typeof req2Rows!=='undefined'&&req2Rows[t[1]])||[]; if(rows.length){ var nm=rows.filter(function(r){return Number(r[1])!==0||Number(r[2])!==0;}).length, er=rows.length-nm; parts.push(t[0]+' (정상 '+nm.toLocaleString()+'건'+(er?', 오류 '+er.toLocaleString()+'건':'')+')'); tot+=rows.length; } }); el.textContent='저장내용: '+(tot?parts.join(', '):'없음'); el.classList.toggle('is-loaded', tot>0); if(el.tagName==='BUTTON')el.disabled=(tot===0); }
+function req2SetSavedRoad(){ var el=document.getElementById('reqRoadStatus'); if(!el)return; var types=[['일반도로명판','road_gen'],['예고용도로명판','road_planned'],['이면도로명판','road_side'],['명예도로명판','road_honor']]; var parts=[], tot=0; types.forEach(function(t){ var rows=(typeof req2Rows!=='undefined'&&req2Rows[t[1]])||[]; if(rows.length){ var nm=rows.filter(function(r){return Number(r[1])!==0||Number(r[2])!==0;}).length, er=rows.length-nm, dp=(req2Dup&&req2Dup[t[1]])||0; parts.push(t[0]+' (정상 '+nm.toLocaleString()+'건'+(er?', 오류 '+er.toLocaleString()+'건':'')+(dp?', 중복 '+dp.toLocaleString()+'건 제외':'')+')'); tot+=rows.length; } }); el.textContent='저장내용: '+(tot?parts.join(', '):'없음'); el.classList.toggle('is-loaded', tot>0); if(el.tagName==='BUTTON')el.disabled=(tot===0); }
 // 모든 종류 합쳐 통합 CSV
 function reqDownloadCsv(){
     var rows=[]; [reqBuildingFinal,reqObjectFinal,req2RoadFinal,req2BaseFinal,req2GuideFinal].forEach(function(a){ if(a)rows=rows.concat(a); });
@@ -14538,23 +14538,40 @@ function req2SectionCsv(kind){
 }
 (function(){ var b=document.getElementById('reqBasicSecCsv'); if(b)b.addEventListener('click',function(){ req2SectionCsv('basic'); }); var r=document.getElementById('reqRoadSecCsv'); if(r)r.addEventListener('click',function(){ req2SectionCsv('road'); }); })();
 // 주소정보시설물 전체 불러오기 — 파일명으로 자동 분류(좌표·조회 먼저, 설치현황 나중)
-// 파일 내용(헤더)으로 시설물 종류 자동판별 (①처럼 파일명 엉망이어도 내용으로 파악)
+// 종류 판별: 1차 파일명(가장 확실), 없거나 애매하면 2차 내용(헤더) (①방식)
 async function reqDetectKind(file){
+    var byName=reqKindByName(String(file.name||''));
+    if(byName) return byName;
+    return await reqKindByContent(file);
+}
+// 1차: 파일명으로 판별
+function reqKindByName(nm){
+    if(/일괄변경|일괄등록/.test(nm)) return 'coord';
+    if(/조회/.test(nm)) return 'objQuery';
+    if(/예고/.test(nm)) return 'road_planned';
+    if(/명예/.test(nm)) return 'road_honor';
+    if(/이면/.test(nm)) return 'road_side';
+    if(/건물번호판|건물번호|건판/.test(nm)) return 'building';
+    if(/기초번호판/.test(nm)) return 'base';
+    if(/안내판/.test(nm)) return 'guide';
+    if(/사물/.test(nm)) return 'objInstall';
+    if(/도로명판/.test(nm)) return 'road_gen';
+    return null;
+}
+// 2차: 파일명에 종류 없으면 내용(헤더 시그니처)으로
+async function reqKindByContent(file){
     var aoa; try{ aoa=await reqReadAoa(file); }catch(e){ return 'unknown'; }
     var hdr=[]; for(var r=0;r<Math.min(12,aoa.length);r++){ (aoa[r]||[]).forEach(function(c){ var s=String(c==null?'':c).replace(/\s/g,''); if(s)hdr.push(s); }); }
     var has=function(name){ return hdr.indexOf(String(name).replace(/\s/g,''))>=0; };
-    var nm=String(file.name||'');
     if(has('출입구관리번호')) return 'building';
     if(has('사물주소판관리번호')) return 'objInstall';
     if(has('사물주소일련번호')&&(has('X좌표')||has('Y좌표'))) return 'objQuery';
     if(has('X좌표값')) return 'coord';
     if(has('기초번호판기초번호본번')) return 'base';
     if(has('시작기초번호본번')&&has('종료기초번호본번')) return 'guide';
-    if(has('설치지점코드')|| /예고/.test(nm)) return 'road_planned';
-    if(has('명예도로명판방향코드')|| /명예/.test(nm)) return 'road_honor';
-    if(has('앞면한글도로명')) return (/이면/.test(nm)?'road_side':'road_gen');
-    if(/이면/.test(nm)) return 'road_side';
-    if(/일괄변경|일괄등록/.test(nm)) return 'coord';
+    if(has('설치지점코드')) return 'road_planned';
+    if(has('명예도로명판방향코드')) return 'road_honor';
+    if(has('앞면한글도로명')) return 'road_gen';
     return 'unknown';
 }
 // 일괄변경 좌표를 공유맵에 병합 (관리번호→[x,y], 시설물 공통키)
@@ -14577,7 +14594,7 @@ async function reqAllLoad(files){
         // 3) 도로명·기초·안내 설치현황 — 같은 종류는 합쳐서 한번에 (좌표는 공유풀에서 관리번호로)
         var labelMap={road_gen:'일반도로명판',road_planned:'예고용도로명판',road_side:'이면도로명판',road_honor:'명예도로명판',base:'기초번호판',guide:'주소정보안내판'};
         var groups=[['road_gen',K.road_gen],['road_planned',K.road_planned],['road_side',K.road_side],['road_honor',K.road_honor],['base',K.base],['guide',K.guide]];
-        for(var gi=0;gi<groups.length;gi++){ var key=groups[gi][0], fs=groups[gi][1], lab=labelMap[key]; if(!fs.length)continue; req2Load(true, lab+' 매칭...', 70); if(!reqCoordHas(key)){ log.push(lab+': 일괄변경(좌표) 파일이 필요'); continue; } try{ await req2InstallLoad(fs, key); log.push(lab+(fs.length>1?(' ('+fs.length+'개 합침)'):'')+' ✓'); }catch(e){ log.push(lab+' 오류: '+e.message); } }
+        for(var gi=0;gi<groups.length;gi++){ var key=groups[gi][0], fs=groups[gi][1], lab=labelMap[key]; if(!fs.length)continue; req2Load(true, lab+' 매칭...', 70); if(!reqCoordHas(key)){ log.push(lab+': 일괄변경(좌표) 파일이 필요'); continue; } try{ var rr=await req2InstallLoad(fs, key); log.push(lab+(fs.length>1?(' ('+fs.length+'개 합침)'):'')+(rr&&rr.dup?(' · 중복 '+rr.dup+'건 제외'):'')+' ✓'); }catch(e){ log.push(lab+' 오류: '+e.message); } }
         // 4) 사물주소판 (설치현황 + 조회) — 쪼개진 파일 합침
         if(K.objQuery.length){ try{ var qm=new Map(); for(var q=0;q<K.objQuery.length;q++){ var m2=await reqLoadObjQuery(K.objQuery[q]); m2.forEach(function(v,k){ qm.set(k,v); }); } reqObjQueryMap=qm; log.push('사물주소 조회 '+qm.size.toLocaleString()+'건 ✓'); }catch(e){ log.push('사물 조회 오류: '+e.message); } }
         if(K.objInstall.length){ reqObjInstallFile=K.objInstall; }
@@ -14689,6 +14706,7 @@ function req2FailList(det, details, title){ if(!det)return; var old=det.parentNo
 // ===== 도로명판·기초번호판·안내판: 일괄변경(좌표) + 설치현황(필드) 두 단계 — ①과 동일 출력 =====
 var req2Coord={road_gen:new Map(),road_planned:new Map(),road_side:new Map(),road_honor:new Map(),base:new Map(),guide:new Map()};
 var req2Rows={road_gen:[],road_planned:[],road_side:[],road_honor:[],base:[],guide:[]};
+var req2Dup={road_gen:0,road_planned:0,road_side:0,road_honor:0,base:0,guide:0}; // 쪼개진 파일 합칠 때 중복 관리번호 제외 건수
 // 명판방향 → 화살표
 function req2Arrow(v){ var d=String(v==null?'':v).replace(/\s/g,''); if(d.indexOf('한방향용')>=0)return '→'; if(d.indexOf('양방향용')>=0)return '↔'; if(d.indexOf('앞쪽방향용')>=0)return '↑'; return String(v==null?'':v).trim(); }
 // 본번-부번 (부번 0이면 생략)
@@ -14718,8 +14736,9 @@ async function req2InstallLoad(file, key){
     var H=reqCombineHeader(aoa,hr), ix=function(cs){return req2Col(H,cs);};
     var ciSer=ix(['주소정보시설관리번호']), ciSeq=ix(['No']), ciSt=ix(['설치상태코드명','설치상태코드','설치상태']), ciW=ix(['주소정보시설가로값','가로값','가로']), ciH=ix(['주소정보시설세로값','세로값','세로']);
     if(ciSer<0) throw new Error('주소정보시설관리번호 열을 찾지 못했습니다.');
-    var coord=req2Coord[key]||new Map(), rows=[], okXY=0, details=[];
+    var coord=req2Coord[key]||new Map(), rows=[], okXY=0, details=[], seen=new Set(), dup=0;
     for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var ser=String(r[ciSer]||'').trim(); if(!ser)continue;
+        if(seen.has(ser)){ dup++; continue; } seen.add(ser);
         var c=coord.get(ser), pt=[0,0], p5179=null; if(c){ p5179=c; pt=reqToWgs(c); okXY++; }
         var st=T_(r[ciSt]), seq=String(r[ciSeq]||'').trim(), name, front, use, fac, color, dirOut='없음';
         if(type==='road'){
@@ -14744,7 +14763,7 @@ async function req2InstallLoad(file, key){
         rows.push([rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,color,NUM_(r[ciW]),NUM_(r[ciH]),'없음',dirOut,reqEmdName(p5179),'점검전']);
         if(!p5179)details.push({serial:ser,addr:(front||'').replace(/__/g,' '),reason:'좌표없음(제외)',problem:'일괄변경 엑셀에 이 관리번호의 좌표 없음'});
     }
-    req2Rows[key]=rows; req2RebuildFinals(); return {rows:rows.length, okXY:okXY, details:details};
+    req2Rows[key]=rows; req2Dup[key]=dup; req2RebuildFinals(); return {rows:rows.length, okXY:okXY, details:details, dup:dup};
 }
 // 두 단계 입력 연결: 일괄변경(좌표) / 설치현황(매칭)
 (function(){
