@@ -104,6 +104,7 @@
         #buildingNumberControls,
         .installationDatasetControls,
         #aggregateDownloadControls,
+        #reqAggDownloadControls,
         #editedFacilityCsvControls {
             align-items: center;
             display: grid;
@@ -239,11 +240,14 @@
             color: #2e8b57;
             font-weight: 700;
         }
-        #aggregateDownloadControls {
+        #aggregateDownloadControls,
+        #reqAggDownloadControls {
             margin-top: 8px;
         }
         #aggregateDownloadOpenButton,
         #aggregateFacilityLoadButton,
+        #reqAllLoadBtn,
+        #reqAggBtn,
         #editedFacilityExcelLoadButton,
         #editedFacilityCsvDownloadButton {
             min-width: 0;
@@ -252,7 +256,8 @@
         #editedFacilityCsvDownloadButton {
             grid-column: 3;
         }
-        #aggregateDownloadResult {
+        #aggregateDownloadResult,
+        #reqDownloadInfo {
             grid-column: 3 / -1;
             overflow-wrap: anywhere;
         }
@@ -1120,9 +1125,10 @@ button{ margin-top:1px; margin-bottom:1px; }
     </details>
     <hr class="kmg-sep">
     <div id="reqAggSection"><div class="facility-task-heading">주소정보시설물 한꺼번에 불러오는 작업</div>
-    <div class="req-row"><button id="reqAllLoadBtn" type="button">주소정보시설물 전체 불러오기</button> <span style="font-size:12px;color:#888;">· 건물·사물·일괄변경·설치현황 파일을 한 번에 골라 자동 분류해 불러옵니다</span></div>
+    <div id="reqAggDownloadControls"><button id="reqAllLoadBtn" type="button">주소정보시설물 전체 불러오기</button> <button id="reqAggBtn" type="button">주소정보시설물 합본 다운로드(선택)</button> <span id="reqDownloadInfo" style="color:#888;" aria-live="polite"></span></div>
+    <div style="font-size:12px;color:#888;margin:2px 0 0;">· 건물·사물·일괄변경·설치현황 파일을 한 번에 골라 자동 분류해 불러옵니다</div>
     <div class="req-detail" id="reqAllLoadDetail"></div>
-    <div class="req-row" style="margin-top:4px;">통합 파일명: <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <button id="reqDownloadXlsxBtn" type="button" disabled>전체 통합 엑셀 다운로드</button> <button id="reqAggBtn" type="button">주소정보시설물 합본 다운로드(선택)</button> <span id="reqDownloadInfo" style="color:#888;"></span></div></div>
+    <div class="section-download-row" style="margin-top:4px;"><label for="reqAllName">통합 파일명:</label> <input type="text" id="reqAllName" placeholder="신청매칭_전체" autocomplete="off"> <button id="reqDownloadBtn" type="button" disabled>전체 통합 CSV 다운로드</button> <button id="reqDownloadXlsxBtn" type="button" disabled>전체 통합 엑셀 다운로드</button></div></div>
     <input type="file" id="reqAllLoadInput" accept=".xlsx,.xls" multiple hidden>
     <hr class="kmg-sep">
     <div class="facility-task-heading">주소정보시설물 따로따로 불러오는 작업 <span style="font-weight:400;font-size:12px;color:#888;">(공간데이터 먼저)</span></div>
