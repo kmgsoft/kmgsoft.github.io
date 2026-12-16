@@ -6336,8 +6336,8 @@ button{ margin-top:1px; margin-bottom:1px; }
                 cb.addEventListener('click', function() { ci.value = ''; ci.click(); });
                 ci.addEventListener('change', async function() {
                     var fs = Array.prototype.slice.call(ci.files || []); if (!fs.length) return;
-                    try { m1HonorCoord = await reqHonorCoordMap(fs); if (av) av.textContent = '좌표 ' + m1HonorCoord.size.toLocaleString() + '건' + (fs.length > 1 ? (' (' + fs.length + '개 합침)') : ''); }
-                    catch (e) { if (av) av.textContent = '⚠ ' + e.message; }
+                    try { m1HonorCoord = await reqHonorCoordMap(fs); cb.classList.remove('is-failed'); cb.classList.toggle('is-loaded', m1HonorCoord.size > 0); if (!m1HonorCoord.size) cb.classList.add('is-failed'); if (av) av.textContent = m1HonorCoord.size ? '' : '좌표 전부없음'; }
+                    catch (e) { cb.classList.remove('is-loaded'); cb.classList.add('is-failed'); if (av) av.textContent = '⚠ ' + e.message; }
                 });
             }
             if (ib && ii) {
