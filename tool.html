@@ -14470,7 +14470,27 @@ function req2Bind(csvId, xlsxId, nameId, getter, def){ var c=document.getElement
 // 종류별 '저장내용: N건' 스팬 갱신
 function req2SetSaved(id, arr, dup){ var el=document.getElementById(id); if(!el)return; var n=arr&&arr.length?arr.length:0; var normal=arr?arr.filter(function(r){return Number(r[1])!==0||Number(r[2])!==0;}).length:0; var err=n-normal; el.textContent='저장내용: '+(n?('정상 '+normal.toLocaleString()+'건, 오류 '+err.toLocaleString()+'건'+(dup?', 중복 '+dup.toLocaleString()+'건 제외':'')):'없음'); el.classList.toggle('is-loaded', n>0); if(el.tagName==='BUTTON')el.disabled=(n===0); }
 // ② 저장내용 버튼 클릭 → 상세(req-detail) 토글 (①처럼 클릭해서 상세 보기)
-(function(){ if(typeof document==='undefined')return; document.addEventListener('click', function(ev){ var b=ev.target.closest&&ev.target.closest('.req2-saved'); if(!b)return; var d=document.getElementById(b.getAttribute('data-req-detail')); if(d) d.style.display=(d.style.display==='block')?'none':'block'; }); })();
+// 저장내용 상세 팝업 (①의 "저장내용 상세"와 같은 구성: 제목+성공뱃지+요약+종류별 테이블+닫기)
+function req2ShowSaved(datasets, title){
+    var p=document.getElementById('req2Popup'), t=document.getElementById('req2PopupTitle'), b=document.getElementById('req2PopupBody'); if(!p||!t||!b)return;
+    var tot=0, ok=0, bad=0, dupT=0;
+    datasets.forEach(function(d){ var rows=d.rows||[], o=rows.filter(function(r){return Number(r[1])!==0||Number(r[2])!==0;}).length; tot+=rows.length; ok+=o; bad+=rows.length-o; dupT+=(d.dup||0); });
+    var cell=function(a,c,g){ return '<tr><td style="padding:5px 8px;border-top:1px solid #f0f0f0">'+a+'</td><td style="padding:5px 8px;border-top:1px solid #f0f0f0;text-align:right">'+Number(c).toLocaleString()+'</td><td style="padding:5px 8px;border-top:1px solid #f0f0f0;color:#555">'+g+'</td></tr>'; };
+    t.innerHTML=title+' 저장내용 상세 <span style="font-size:12px;background:#2e7d32;color:#fff;border-radius:6px;padding:2px 8px;vertical-align:middle">성공</span>';
+    var html='<p style="color:#333;margin:0 0 10px">매칭 성공 '+ok.toLocaleString()+'건 · 좌표 미매칭 '+bad.toLocaleString()+'건 · 엑셀 고유 관리번호 '+tot.toLocaleString()+'건'+(dupT?(' · 중복 '+dupT.toLocaleString()+'건 제외'):'')+'</p><div style="font-weight:800;margin:6px 0">결과 종류별 요약</div><div style="max-height:260px;overflow:auto;border:1px solid #e5e9f0;border-radius:8px"><table style="border-collapse:collapse;width:100%;font-size:13px"><thead><tr style="background:#eef2f6"><th style="text-align:left;padding:6px 8px">결과 종류</th><th style="text-align:right;padding:6px 8px">건수</th><th style="text-align:left;padding:6px 8px">확인/처리 안내</th></tr></thead><tbody>';
+    datasets.forEach(function(d){ var rows=d.rows||[], o=rows.filter(function(r){return Number(r[1])!==0||Number(r[2])!==0;}).length, e=rows.length-o, dp=d.dup||0; html+=cell(d.label+' · 정상 저장', o, '매칭 및 좌표 확인 완료'); html+=cell(d.label+' · 좌표 미매칭', e, '일괄변경 엑셀에 이 관리번호 좌표 없음(0,0 제외됨)'); html+=cell(d.label+' · 중복 관리번호 제외', dp, '같은 관리번호가 여러 파일에 중복 → 첫 건만 저장'); });
+    html+='</tbody></table></div><p style="font-size:12.5px;color:#888;margin:10px 0 0">매칭 방법: 설치현황 + 일괄변경(좌표) · 항상 최신 설치현황과 최신 좌표 파일을 올린 뒤 매칭하세요.</p>';
+    b.innerHTML=html; p.hidden=false;
+}
+(function(){ if(typeof document==='undefined')return;
+    var ds={ reqBuildingStatus:function(){return [{label:'건물번호판',rows:reqBuildingFinal,dup:0}];},
+        reqRoadStatus:function(){return [['일반도로명판','road_gen'],['예고용도로명판','road_planned'],['이면도로명판','road_side'],['명예도로명판','road_honor']].map(function(x){return {label:x[0],rows:req2Rows[x[1]],dup:req2Dup[x[1]]};});},
+        reqBaseStatus:function(){return [{label:'기초번호판',rows:req2Rows.base,dup:req2Dup.base}];},
+        reqGuideStatus:function(){return [{label:'주소정보안내판',rows:req2Rows.guide,dup:req2Dup.guide}];},
+        reqObjStatus:function(){return [{label:'사물주소판',rows:reqObjectFinal,dup:0}];} };
+    var tit={reqBuildingStatus:'건물번호판',reqRoadStatus:'도로명판',reqBaseStatus:'기초번호판',reqGuideStatus:'주소정보안내판',reqObjStatus:'사물주소판'};
+    document.addEventListener('click', function(ev){ var b=ev.target.closest&&ev.target.closest('.req2-saved'); if(!b)return; var id=b.id; if(ds[id]){ var list=ds[id]().filter(function(d){return d.rows&&d.rows.length;}); if(list.length)req2ShowSaved(list, tit[id]); } });
+})();
 // 다운로드 버튼 상태 갱신(종류별 + 전체)
 function reqUpdateDownload(){
     req2Bind('reqBuildingCsv','reqBuildingXlsx','reqBuildingName',function(){return reqBuildingFinal;},'건물번호판');
