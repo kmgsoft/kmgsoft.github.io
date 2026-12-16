@@ -852,6 +852,7 @@ th,td{ border:1px solid var(--kmg-line); padding:8px 10px; text-align:left; whit
 .req2-dl input[type=text]{ width:120px; padding:2px 6px; }
 .req2-popup{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:99999; }
 .req2-popup[hidden]{ display:none; }
+#req2Loading{ z-index:100001; }
 .req2-spin{ width:42px; height:42px; border:4px solid #e3eaf5; border-top-color:#0d47a1; border-radius:50%; margin:0 auto; animation:req2spin .8s linear infinite; }
 @keyframes req2spin{ to{ transform:rotate(360deg); } }
 .req2-loading-bar.indet{ animation:req2indet 1.1s ease-in-out infinite; }
@@ -14503,7 +14504,7 @@ function req2OpenAggPopup(){
     var facs=[['건물번호판',function(){return reqBuildingFinal;}],['도로명판',function(){return req2RoadFinal;}],['기초번호판',function(){return req2BaseFinal;}],['주소정보안내판',function(){return req2GuideFinal;}],['사물주소판',function(){return reqObjectFinal;}]];
     var sel={};
     var status=document.createElement('div'); status.style.cssText='margin:8px 0;color:#555;font-size:13px';
-    function updStatus(){ var names=facs.filter(function(f){return sel[f[0]];}).map(function(f){return f[0];}); status.textContent=names.length?('선택: '+names.join(', ')):'선택한 시설물 없음'; }
+    function updStatus(){ var chosen=facs.filter(function(f){return sel[f[0]];}); var names=chosen.map(function(f){return f[0];}); var cnt=chosen.reduce(function(s,f){var r=f[1]();return s+(r?r.length:0);},0); status.textContent=names.length?('선택 시설물: '+names.join(', ')+' · 다운로드 대상 '+cnt.toLocaleString()+'건'):'선택한 시설물 없음'; }
     // 각 시설물 행에서 오류 건수(위치플래그·좌표0/빈값)
     function req2ErrCount(rows){ if(!rows)return 0; var e=0; for(var i=0;i<rows.length;i++){ var r=rows[i]; var la=String(r[1]==null?'':r[1]).trim(), lo=String(r[2]==null?'':r[2]).trim(); if(la===''||la==='0'||lo===''||lo==='0')e++; } return e; }
     facs.forEach(function(f){ var rows=f[1](), n=rows?rows.length:0, err=req2ErrCount(rows), norm=n-err, btn=document.createElement('button'); btn.type='button';
@@ -14518,7 +14519,6 @@ function req2OpenAggPopup(){
     var dlXlsx=document.createElement('button'); dlXlsx.type='button'; dlXlsx.style.cssText='flex:1;min-width:150px'; dlXlsx.textContent='합본 엑셀로 다운로드'; dlXlsx.addEventListener('click', function(){ var rows=gather(); if(!rows.length){ alert('선택한 시설물이 없습니다.'); return; } req2Xlsx(rows, req2Name('reqAggName','주소정보시설물_합본')); });
     var dlCsv=document.createElement('button'); dlCsv.type='button'; dlCsv.style.cssText='flex:1;min-width:150px'; dlCsv.textContent='합본 CSV로 다운로드'; dlCsv.addEventListener('click', function(){ var rows=gather(); if(!rows.length){ alert('선택한 시설물이 없습니다.'); return; } req2Csv(rows, req2Name('reqAggName','주소정보시설물_합본')); });
     btnRow.appendChild(dlXlsx); btnRow.appendChild(dlCsv); b.appendChild(btnRow);
-    var closeRow=document.createElement('p'); closeRow.style.cssText='margin:10px 0 0'; var cb=document.createElement('button'); cb.type='button'; cb.textContent='닫기'; cb.addEventListener('click', function(){ p.hidden=true; }); closeRow.appendChild(cb); b.appendChild(closeRow);
     p.hidden=false;
 }
 (function(){ var a=document.getElementById('reqAggBtn'); if(a)a.addEventListener('click', req2OpenAggPopup); })();
@@ -14647,7 +14647,7 @@ function req2FailList(det, details, title){ if(!det)return; var old=det.parentNo
         {label:'주소정보안내판 일괄변경 불러오기', inputId:'reqGuideChange'},
         {label:'주소정보안내판 설치현황 불러오기 및 매칭', inputId:'reqGuideInstall'}
     ], '먼저 일괄변경(좌표)을 불러온 뒤 설치현황을 불러와 매칭하세요.'); });
-    var obj=document.getElementById('reqObjBtn'); if(obj)obj.addEventListener('click', function(){ req2OpenPopup('사물주소판 매칭 방법 선택하기', [{label:'① 사물주소판 설치현황 불러오기', inputId:'reqObjExcel'},{label:'② 사물주소 조회 엑셀 불러오기 (좌표)', inputId:'reqObjQuery'}]); });
+    var obj=document.getElementById('reqObjBtn'); if(obj)obj.addEventListener('click', function(){ req2OpenPopup('사물주소판 매칭 방법 선택하기', [{label:'① 사물주소 조회 엑셀 불러오기 (좌표)', inputId:'reqObjQuery'},{label:'② 사물주소판 설치현황 불러오기', inputId:'reqObjExcel'}]); });
     var cl=document.getElementById('req2PopupClose'); if(cl)cl.addEventListener('click', req2ClosePopup);
     var pop=document.getElementById('req2Popup'); if(pop)pop.addEventListener('click', function(e){ if(e.target===pop)req2ClosePopup(); });
 })();
