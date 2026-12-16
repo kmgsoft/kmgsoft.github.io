@@ -288,23 +288,27 @@
             border-top: 1px solid #888;
             margin: 12px 0;
         }
-        #aggregateFacilityOptions {
+        #aggregateFacilityOptions,
+        .req2-agg-grid {
             display: grid;
             gap: 8px;
             grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
             margin: 12px 0;
         }
-        #aggregateFacilityOptions button.is-selected {
+        #aggregateFacilityOptions button.is-selected,
+        .req2-agg-grid button.is-selected {
             background-color: #2e8b57;
             border-color: #246b43;
             color: white;
         }
-        #aggregateFacilityOptions button.is-coordinate-warning:not(.is-selected) {
+        #aggregateFacilityOptions button.is-coordinate-warning:not(.is-selected),
+        .req2-agg-grid button.is-coordinate-warning:not(.is-selected) {
             background-color: #f0ad4e;
             border-color: #c77d00;
             color: #222;
         }
-        #aggregateFacilityOptions button.is-unavailable {
+        #aggregateFacilityOptions button.is-unavailable,
+        .req2-agg-grid button.is-unavailable {
             background-color: #b00020;
             border-color: #850018;
             color: white;
@@ -14483,14 +14487,23 @@ function reqDownloadCsv(){
 function req2OpenAggPopup(){
     var p=document.getElementById('req2Popup'), t=document.getElementById('req2PopupTitle'), b=document.getElementById('req2PopupBody'); if(!p||!t||!b)return;
     t.textContent='주소정보시설물 합본 다운로드'; b.innerHTML='';
-    var note=document.createElement('p'); note.style.cssText='font-size:12.5px;color:#888;margin:0 0 8px'; note.textContent='합치실 시설물을 클릭해 선택(초록불)하세요. 자료 없는 건 비활성. 다운로드 설정(좌표·읍면동별)이 그대로 적용됩니다.'; b.appendChild(note);
+    var note=document.createElement('p'); note.style.cssText='font-size:13px;color:#222;margin:0 0 4px'; note.textContent='자료가 없는 시설물은 빨간색으로 표시됩니다. 자료 있는 시설물을 클릭해 선택(초록)하세요.'; b.appendChild(note);
+    var note2=document.createElement('p'); note2.style.cssText='font-size:12.5px;color:#888;margin:0 0 8px'; note2.textContent='합치실 시설물을 클릭하여 선택하세요. 다운로드 설정(좌표·읍면동별)이 그대로 적용됩니다.'; b.appendChild(note2);
+    var grid=document.createElement('div'); grid.className='req2-agg-grid'; b.appendChild(grid);
     var facs=[['건물번호판',function(){return reqBuildingFinal;}],['도로명판',function(){return req2RoadFinal;}],['기초번호판',function(){return req2BaseFinal;}],['주소정보안내판',function(){return req2GuideFinal;}],['사물주소판',function(){return reqObjectFinal;}]];
     var sel={};
-    facs.forEach(function(f){ var rows=f[1](), n=rows?rows.length:0, btn=document.createElement('button'); btn.type='button'; btn.className='req2-popup-btn'; btn.textContent=f[0]+(n?(' ('+n.toLocaleString()+'건)'):' (자료없음)'); if(!n){ btn.disabled=true; } else { sel[f[0]]=true; btn.classList.add('loaded'); btn.addEventListener('click', function(){ if(sel[f[0]]){ sel[f[0]]=false; btn.classList.remove('loaded'); } else { sel[f[0]]=true; btn.classList.add('loaded'); } }); } b.appendChild(btn); });
+    var status=document.createElement('div'); status.style.cssText='margin:8px 0;color:#555;font-size:13px';
+    function updStatus(){ var names=facs.filter(function(f){return sel[f[0]];}).map(function(f){return f[0];}); status.textContent=names.length?('선택: '+names.join(', ')):'선택한 시설물 없음'; }
+    facs.forEach(function(f){ var rows=f[1](), n=rows?rows.length:0, btn=document.createElement('button'); btn.type='button'; btn.textContent=f[0]+' — '+(n?(n.toLocaleString()+'건'):'자료없음 · 다운로드 불가'); if(!n){ btn.classList.add('is-unavailable'); btn.disabled=true; } else { sel[f[0]]=true; btn.classList.add('is-selected'); btn.addEventListener('click', function(){ if(sel[f[0]]){ sel[f[0]]=false; btn.classList.remove('is-selected'); } else { sel[f[0]]=true; btn.classList.add('is-selected'); } updStatus(); }); } grid.appendChild(btn); });
+    b.appendChild(status); updStatus();
+    var info=document.createElement('p'); info.style.cssText='font-size:12.5px;color:#888;margin:8px 0;white-space:pre-line'; info.textContent='좌표 정상 행만 합본에 포함됩니다. 미매칭 행은 제외됩니다.\n중복·누락 일련번호로 매칭 단계에서 제외된 원본 행은 합본에 포함되지 않습니다.'; b.appendChild(info);
     var nameWrap=document.createElement('div'); nameWrap.style.cssText='margin:10px 0'; nameWrap.innerHTML='합본 파일명: <input type="text" id="reqAggName" placeholder="주소정보시설물_합본" style="padding:2px 6px">'; b.appendChild(nameWrap);
     function gather(){ var rows=[]; facs.forEach(function(f){ if(sel[f[0]]){ var r=f[1](); if(r)rows=rows.concat(r); } }); return rows; }
-    var dlCsv=document.createElement('button'); dlCsv.type='button'; dlCsv.className='req2-popup-btn'; dlCsv.textContent='합본 CSV로 다운로드'; dlCsv.addEventListener('click', function(){ var rows=gather(); if(!rows.length){ alert('선택한 시설물이 없습니다.'); return; } req2Csv(rows, req2Name('reqAggName','주소정보시설물_합본')); }); b.appendChild(dlCsv);
-    var dlXlsx=document.createElement('button'); dlXlsx.type='button'; dlXlsx.className='req2-popup-btn'; dlXlsx.textContent='합본 엑셀로 다운로드'; dlXlsx.addEventListener('click', function(){ var rows=gather(); if(!rows.length){ alert('선택한 시설물이 없습니다.'); return; } req2Xlsx(rows, req2Name('reqAggName','주소정보시설물_합본')); }); b.appendChild(dlXlsx);
+    var btnRow=document.createElement('div'); btnRow.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:6px';
+    var dlXlsx=document.createElement('button'); dlXlsx.type='button'; dlXlsx.style.cssText='flex:1;min-width:150px'; dlXlsx.textContent='합본 엑셀로 다운로드'; dlXlsx.addEventListener('click', function(){ var rows=gather(); if(!rows.length){ alert('선택한 시설물이 없습니다.'); return; } req2Xlsx(rows, req2Name('reqAggName','주소정보시설물_합본')); });
+    var dlCsv=document.createElement('button'); dlCsv.type='button'; dlCsv.style.cssText='flex:1;min-width:150px'; dlCsv.textContent='합본 CSV로 다운로드'; dlCsv.addEventListener('click', function(){ var rows=gather(); if(!rows.length){ alert('선택한 시설물이 없습니다.'); return; } req2Csv(rows, req2Name('reqAggName','주소정보시설물_합본')); });
+    btnRow.appendChild(dlXlsx); btnRow.appendChild(dlCsv); b.appendChild(btnRow);
+    var closeRow=document.createElement('p'); closeRow.style.cssText='margin:10px 0 0'; var cb=document.createElement('button'); cb.type='button'; cb.textContent='닫기'; cb.addEventListener('click', function(){ p.hidden=true; }); closeRow.appendChild(cb); b.appendChild(closeRow);
     p.hidden=false;
 }
 (function(){ var a=document.getElementById('reqAggBtn'); if(a)a.addEventListener('click', req2OpenAggPopup); })();
