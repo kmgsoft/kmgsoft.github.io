@@ -14308,7 +14308,8 @@ async function reqMatchBuilding(file, prog){
     var aoa=await reqReadAoaMerged(file,'출입구관리번호'), hr=reqFindHeaderRow(aoa,'출입구관리번호');
     if(hr<1) throw new Error('건물번호판 설치현황 엑셀이 아닙니다(출입구관리번호 열 없음).');
     var H=reqCombineHeader(aoa,hr), ix=function(n){return H.indexOf(n);};
-    var ci={seq:ix('No'),serial:ix('건물번호판관리번호'),ent:ix('출입구관리번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('건물본번'),sn:ix('건물부번'),use:ix('건물번호판용도형태코드'),buse:ix('대표건축물용도코드'),w:ix('건물번호판가로값'),h:ix('건물번호판세로값'),dong:ix('행정구역')};
+    var _bB=(typeof req2Setting==='function'&&req2Setting('req2DongBasis'))||'법정동'; var _cB=_bB==='행정동'?['행정동명','행정동코드','행정동']:['법정동명','법정동코드','법정읍면동명','읍면동명','법정동']; var ciEmdB=-1; for(var _kB=0;_kB<_cB.length;_kB++){var _iB=ix(_cB[_kB]); if(_iB>=0){ciEmdB=_iB;break;}}
+    var ci={seq:ix('No'),serial:ix('건물번호판관리번호'),ent:ix('출입구관리번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('건물본번'),sn:ix('건물부번'),use:ix('건물번호판용도형태코드'),buse:ix('대표건축물용도코드'),w:ix('건물번호판가로값'),h:ix('건물번호판세로값'),dong:(ciEmdB>=0?ciEmdB:ix('행정구역'))};
     if(ci.serial<0) throw new Error('건물번호판관리번호 열을 찾지 못했습니다.');
     // 1차: 출입구관리번호 → 주출입구 좌표
     var items=[], entN=0;
@@ -14349,7 +14350,7 @@ async function reqMatchBuilding(file, prog){
         var roadAddr=road==='없음'?'없음':road+' '+mn+'-'+sn;
         var nameAddr=roadAddr.replace(/-0$/,''); var use=T_(it.use), st=T_(it.status);
         var pt=it.wgs?it.wgs:(it.p5179?reqToWgs(it.p5179):[0,0]);
-        var emd=reqEmdName(it.p5179);
+        var emd=(it.dong||'')||reqEmdName(it.p5179);
         var name=nameAddr+'__'+use+'__'+st+it.flag;
         rows.push([rows.length+1,pt[0],pt[1],it.seq,it.serial,name,st,'미점검',roadAddr,use,T_(it.buse),'건물번호판',NUM_(it.w),NUM_(it.h),'없음','없음',emd,'점검전'+it.flag]);
     }
@@ -14402,6 +14403,7 @@ async function reqMatchObject(installFile, qmap){
     if(hr<1) throw new Error('사물주소판 설치현황 엑셀이 아닙니다(사물주소일련번호 열 없음).');
     var H=reqCombineHeader(aoa,hr), ix=function(n){return H.indexOf(n);};
     var ci={seq:ix('No'),serial:ix('사물주소판관리번호'),sno:ix('사물주소일련번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('사물본번'),sn:ix('사물부번'),nm:ix('사물명'),type:ix('사물유형코드'),w:ix('사물주소판가로길이값'),h:ix('사물주소판세로길이값'),dong:ix('행정구역')};
+    var _bO=(typeof req2Setting==='function'&&req2Setting('req2DongBasis'))||'법정동'; var _cO=_bO==='행정동'?['행정동명','행정동코드','행정동']:['법정동명','법정동코드','법정읍면동명','읍면동명','법정동']; var ciEmdO=-1; for(var _kO=0;_kO<_cO.length;_kO++){var _iO=ix(_cO[_kO]); if(_iO>=0){ciEmdO=_iO;break;}}
     if(ci.serial<0) throw new Error('사물주소판관리번호 열을 찾지 못했습니다.');
     var rows=[], qN=0, secN=0, noneN=0, details=[];
     for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var serial=String(r[ci.serial]||'').trim(); if(!serial)continue;
@@ -14410,7 +14412,7 @@ async function reqMatchObject(installFile, qmap){
         if(q){p5179=q;qN++;} else { var e=reqEstimateSection(r[ci.road],r[ci.mn]); var adrO=(T_(r[ci.road])||'')+' '+Z_(r[ci.mn])+(Z_(r[ci.sn])!=='0'?'-'+Z_(r[ci.sn]):''); if(e){p5179=e;secN++;details.push({serial:serial,addr:adrO.trim(),reason:'기초구간 추정',problem:'조회 엑셀에 사물주소일련번호 없음(폐지 등, 카이스검색 필요)'});}else{noneN++;details.push({serial:serial,addr:adrO.trim(),reason:'좌표못찾음',problem:'조회 엑셀·기초구간 모두 매칭 실패'});} flag=REQ_FLAG_KAIS; }
         var road=T_(r[ci.road]); var front=road==='없음'?'없음':road+' '+Z_(r[ci.mn])+'-'+Z_(r[ci.sn]); var fa=front.replace(/-0/g,'');
         var use=T_(r[ci.nm]), fac=T_(r[ci.type]), st=T_(r[ci.status]);
-        var pt=p5179?reqToWgs(p5179):[0,0]; var emd=reqEmdName(p5179);
+        var pt=p5179?reqToWgs(p5179):[0,0]; var emd=(ciEmdO>=0?String(r[ciEmdO]||'').trim():'')||reqEmdName(p5179);
         var name='사물주소판['+String(r[ci.seq]||'').trim()+'] '+fa+'__'+use+'__'+fac+'__'+st+flag;
         rows.push([rows.length+1,pt[0],pt[1],String(r[ci.seq]||'').trim(),serial,name,st,'미점검',fa,use,fac,'사물주소판',NUM_(r[ci.w]),NUM_(r[ci.h]),'없음','없음',emd,'점검전'+flag]);
     }
@@ -14755,6 +14757,7 @@ async function req2InstallLoad(file, key){
     if(hr<1) throw new Error('설치현황 엑셀 형식이 아닙니다.');
     var H=reqCombineHeader(aoa,hr), ix=function(cs){return req2Col(H,cs);};
     var ciSer=ix(['주소정보시설관리번호']), ciSeq=ix(['No']), ciSt=ix(['설치상태코드명','설치상태코드','설치상태']), ciW=ix(['주소정보시설가로값','가로값','가로']), ciH=ix(['주소정보시설세로값','세로값','세로']);
+    var _basis=(typeof req2Setting==='function'&&req2Setting('req2DongBasis'))||'법정동'; var ciEmd=_basis==='행정동'?ix(['행정동명','행정동코드','행정동']):ix(['법정동명','법정동코드','법정읍면동명','법정읍면동','읍면동명','법정동']);
     if(ciSer<0) throw new Error('주소정보시설관리번호 열을 찾지 못했습니다.');
     var coord=req2Coord[key]||new Map(), rows=[], okXY=0, details=[], seen=new Set(), dup=0;
     for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var ser=String(r[ciSer]||'').trim(); if(!ser)continue;
@@ -14780,7 +14783,8 @@ async function req2InstallLoad(file, key){
             front=([rd==='없음'?'':rd,sN].filter(Boolean).join(' ')+(eN?' ↔ '+eN:'')).replace(/-0/g,'').trim()||'없음'; use=T_(r[gu]); fac=use; color='주소정보안내판';
             name='주소정보안내판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
         }
-        rows.push([rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,color,NUM_(r[ciW]),NUM_(r[ciH]),'없음',dirOut,reqEmdName(p5179),'점검전']);
+        var emd16=(ciEmd>=0?String(r[ciEmd]||'').trim():'')||reqEmdName(p5179);
+        rows.push([rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,color,NUM_(r[ciW]),NUM_(r[ciH]),'없음',dirOut,emd16,'점검전']);
         if(!p5179)details.push({serial:ser,addr:(front||'').replace(/__/g,' '),reason:'좌표없음(제외)',problem:'일괄변경 엑셀에 이 관리번호의 좌표 없음'});
     }
     req2Rows[key]=rows; req2Dup[key]=dup; req2RebuildFinals(); return {rows:rows.length, okXY:okXY, details:details, dup:dup};
