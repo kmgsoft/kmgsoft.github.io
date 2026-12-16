@@ -14484,7 +14484,7 @@ function reqUpdateDownload(){
     var cfRow=document.getElementById('req2CoordFilterRow'); document.querySelectorAll('input[name="req2CoordFilter"]').forEach(function(r){ r.disabled=!tot; }); if(cfRow)cfRow.style.opacity=tot?'1':'.5';
 }
 // 도로명판 저장내용은 종류별로 따로 표기(①처럼): 일반·예고·이면·명예
-function req2SetSavedRoad(){ var el=document.getElementById('reqRoadStatus'); if(!el)return; var types=[['일반','road_gen'],['예고','road_planned'],['이면','road_side'],['명예','road_honor']]; var parts=[], tot=0, normal=0; types.forEach(function(t){ var rows=(typeof req2Rows!=='undefined'&&req2Rows[t[1]])||[]; if(rows.length){ var nm=rows.filter(function(r){return Number(r[1])!==0||Number(r[2])!==0;}).length; parts.push(t[0]+' '+rows.length.toLocaleString()+'건'); tot+=rows.length; normal+=nm; } }); el.textContent='저장내용: '+(tot?(parts.join(' · ')+' · 정상 '+normal.toLocaleString()+'건'):'없음'); el.classList.toggle('is-loaded', tot>0); if(el.tagName==='BUTTON')el.disabled=(tot===0); }
+function req2SetSavedRoad(){ var el=document.getElementById('reqRoadStatus'); if(!el)return; var types=[['일반도로명판','road_gen'],['예고용도로명판','road_planned'],['이면도로명판','road_side'],['명예도로명판','road_honor']]; var parts=[], tot=0; types.forEach(function(t){ var rows=(typeof req2Rows!=='undefined'&&req2Rows[t[1]])||[]; if(rows.length){ var nm=rows.filter(function(r){return Number(r[1])!==0||Number(r[2])!==0;}).length, er=rows.length-nm; parts.push(t[0]+' (정상 '+nm.toLocaleString()+'건'+(er?', 오류 '+er.toLocaleString()+'건':'')+')'); tot+=rows.length; } }); el.textContent='저장내용: '+(tot?parts.join(', '):'없음'); el.classList.toggle('is-loaded', tot>0); if(el.tagName==='BUTTON')el.disabled=(tot===0); }
 // 모든 종류 합쳐 통합 CSV
 function reqDownloadCsv(){
     var rows=[]; [reqBuildingFinal,reqObjectFinal,req2RoadFinal,req2BaseFinal,req2GuideFinal].forEach(function(a){ if(a)rows=rows.concat(a); });
@@ -14498,7 +14498,7 @@ function reqDownloadCsv(){
 function req2OpenAggPopup(){
     var p=document.getElementById('req2Popup'), t=document.getElementById('req2PopupTitle'), b=document.getElementById('req2PopupBody'); if(!p||!t||!b)return;
     t.textContent='주소정보시설물 합본 다운로드'; b.innerHTML='';
-    var note=document.createElement('p'); note.style.cssText='font-size:13px;color:#222;margin:0 0 4px'; note.textContent='자료가 없는 시설물은 빨간색으로 표시됩니다. 자료 있는 시설물을 클릭해 선택(초록)하세요.'; b.appendChild(note);
+    var note=document.createElement('p'); note.style.cssText='font-size:13px;color:#222;margin:0 0 4px'; note.textContent='자료가 없는 시설물은 빨간색, 좌표 오류가 있는 시설물은 주황색으로 표시됩니다. 좌표 오류 시설물도 선택할 수 있습니다.'; b.appendChild(note);
     var note2=document.createElement('p'); note2.style.cssText='font-size:12.5px;color:#888;margin:0 0 8px'; note2.textContent='합치실 시설물을 클릭하여 선택하세요. 다운로드 설정(좌표·읍면동별)이 그대로 적용됩니다.'; b.appendChild(note2);
     var grid=document.createElement('div'); grid.className='req2-agg-grid'; b.appendChild(grid);
     var facs=[['건물번호판',function(){return reqBuildingFinal;}],['도로명판',function(){return req2RoadFinal;}],['기초번호판',function(){return req2BaseFinal;}],['주소정보안내판',function(){return req2GuideFinal;}],['사물주소판',function(){return reqObjectFinal;}]];
