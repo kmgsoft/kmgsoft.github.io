@@ -58,9 +58,16 @@
         #spatialDataTypeLabel {
             white-space: nowrap;
         }
-        #spatialDataButton.is-loaded {
+        #spatialDataButton.is-loaded,
+        #reqSpatialBtn.is-loaded,
+        #reqAllLoadBtn.is-loaded {
             background-color: #2e8b57;
             border-color: #246b43;
+            color: white;
+        }
+        #reqSpatialBtn.is-failed {
+            background-color: #b00020;
+            border-color: #850018;
             color: white;
         }
         #spatialDataButton.is-partial {
@@ -836,6 +843,8 @@ th,td{ border:1px solid var(--kmg-line); padding:8px 10px; text-align:left; whit
 .req2-dl input[type=text]{ width:120px; padding:2px 6px; }
 .req2-popup{ position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:99999; }
 .req2-popup[hidden]{ display:none; }
+.req2-spin{ width:42px; height:42px; border:4px solid #e3eaf5; border-top-color:#0d47a1; border-radius:50%; margin:0 auto; animation:req2spin .8s linear infinite; }
+@keyframes req2spin{ to{ transform:rotate(360deg); } }
 .req2-popup-box{ background:#fff; border-radius:12px; padding:20px 24px; max-width:92%; min-width:300px; box-shadow:0 8px 30px rgba(0,0,0,.3); }
 .req2-popup-title{ margin:0 0 14px; font-size:18px; }
 .req2-popup-btn{ display:block; width:100%; text-align:left; margin:6px 0; padding:10px 14px; border:1px solid #d7deea; border-radius:8px; background:#f5f7fa; cursor:pointer; font-size:14px; }
@@ -1110,14 +1119,13 @@ button{ margin-top:1px; margin-bottom:1px; }
     <div class="mode-note">주소기반산업지원서비스에서 승인받아 받은 신청 공간데이터(통파일)로 매칭합니다. 신청 통파일엔 주출입구·기초구간만 있고 시설물 '판' 레이어가 없어서: <b>건물번호판</b>=설치현황 출입구관리번호→신청 주출입구, <b>사물주소판</b>=사물주소 조회 엑셀 좌표, <b>도로명판·기초번호판·안내판</b>=일괄변경 엑셀(좌표 들어있음)로 매칭합니다. 매칭 안 되는 극소수는 지오코딩·기초구간으로 대략 찍고 이름·점검내용에 <b>__위치불명확</b>/<b>__위치불명확카이스검색추천</b> 표시(후자는 앱에서 카이스 검색 안내).</div>
     <div id="reqDownloadBrowserNote" style="font-size:12px;color:#888;margin:4px 0;">PC Chrome·Edge 권장 · 브라우저 기본 다운로드 위치로 저장</div>
     <fieldset id="req2CommonControls"><legend>다운로드 설정 <span class="kmg-legend-note">· 전체로 다운로드해도 앱에서 읍면동 등 조건별로 나눠 쓸 수 있습니다</span></legend>
-    <div class="req-row">읍면동 기준: <label><input type="radio" name="req2DongBasis" value="법정동" checked> 법정동</label> &nbsp; <label><input type="radio" name="req2DongBasis" value="행정동"> 행정동</label> <span style="font-size:12px;color:#888;">(신청 데이터는 법정동 읍면동 경계만 제공)</span></div>
-    <div class="req-row">다운로드 범위: <label><input type="radio" name="req2Scope" value="all" checked> 전체</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_merge"> 읍면동(동지역 전체)</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_detail"> 읍면동(동지역 상세)</label></div>
-    <div class="req-row" style="color:#c62828;font-size:12px;">읍면동별 다운로드 시 브라우저 창 상단의 '여러 파일 다운로드 허용'을 눌러주세요.</div>
-    <div class="req-row" style="font-size:12px;color:#888;">2번은 읍·면별로 나누고 '동'으로 끝나는 지역은 동전체 파일 하나로 묶습니다. 3번은 읍면동 이름별로 나눕니다.</div>
-    <div class="req-row" id="req2CoordFilterRow" style="opacity:.5;">좌표: <label><input type="radio" name="req2CoordFilter" value="valid" checked disabled> 좌표 정상 행만</label> &nbsp; <label><input type="radio" name="req2CoordFilter" value="all" disabled> 미매칭/좌표 오류 포함 (좌표 0)</label></div></fieldset>
+    <div>읍면동 기준: <label><input type="radio" name="req2DongBasis" value="법정동" checked> 법정동</label> &nbsp; <label><input type="radio" name="req2DongBasis" value="행정동"> 행정동</label> <span style="font-size:12px;color:#888;">(신청 데이터는 법정동 읍면동 경계만 제공)</span></div>
+    <div>다운로드 범위: <label><input type="radio" name="req2Scope" value="all" checked> 전체</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_merge"> 읍면동(동지역 전체)</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_detail"> 읍면동(동지역 상세)</label> <strong style="flex-basis:100%;color:#c62828;font-weight:700;">읍면동별 다운로드 시 브라우저 창 상단의 '여러 파일 다운로드 허용'을 눌러주세요.</strong> <small style="flex-basis:100%;">2번은 읍·면별로 나누고 '동'으로 끝나는 지역은 동전체 파일 하나로 묶습니다. 3번은 읍면동 이름별로 나눕니다.</small></div>
+    <div id="req2CoordFilterRow" style="opacity:.5;">좌표: <label><input type="radio" name="req2CoordFilter" value="valid" checked disabled> 좌표 정상 행만</label> &nbsp; <label><input type="radio" name="req2CoordFilter" value="all" disabled> 미매칭/좌표 오류 포함 (좌표 0)</label></div></fieldset>
     <hr class="kmg-sep">
     <div id="reqSpatialControls"><button id="reqSpatialBtn" type="button">공간데이터 불러오기</button> <span style="color:#555;">신청 공간데이터(MAP) 전체 압축 통파일(zip)</span> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
     <input type="file" id="reqSpatialZip" accept=".zip" hidden>
+    <div id="req2Loading" class="req2-popup" hidden><div class="req2-popup-box" style="text-align:center;min-width:240px;"><div class="req2-spin"></div><div class="req2-loading-msg" style="margin-top:12px;font-size:15px;font-weight:700;color:#0d47a1;">처리 중...</div></div></div>
     <div class="req-detail" id="reqSpatialDetail"></div>
     <details id="reqSectionDl"><summary>기초구간·도로구간 개별 다운로드 (신청 통파일 안의 기초구간·도로구간을 따로 받을 때. 보통 앱이 통파일을 바로 불러오므로 필요시만)</summary>
       <div class="section-download-row"><label for="reqBasicSecName">기초구간 파일명:</label> <input id="reqBasicSecName" type="text" placeholder="기초구간" autocomplete="off"> <button id="reqBasicSecCsv" type="button" disabled>기초구간 CSV 다운로드</button> <span id="reqBasicSecStatus" class="section-download-status">공간데이터를 불러오면 사용할 수 있습니다.</span></div>
@@ -14228,19 +14236,22 @@ async function reqBuildMaps(file){
     var sigName=''; var sd=reqFindEntry(zip,'TL_SCCO_SIG.dbf'); if(sd){ try{ var srows=reqParseDbf(await sd.async('arraybuffer')); if(srows.length){ sigName=srows[0].SIG_KOR_NM||srows[0].SIG_NM||''; } }catch(e){} }
     return { entrc:entrc, entrcMeta:entrcMeta, road2man:road2man, man2intr:man2intr, buld:buld, buldPoly:buldPoly, buldMain:buldMain, eqbPoly:eqbPoly, emd:emd, sig:sig, sigName:sigName, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0), emdN:emd.length, buldN:buld.size };
 }
+// 공용 로딩 오버레이 토글(①처럼 전체화면 로딩)
+function req2Load(on,msg){ var o=document.getElementById('req2Loading'); if(!o)return; if(msg){ var m=o.querySelector('.req2-loading-msg'); if(m)m.textContent=msg; } o.hidden=!on; try{ document.body.style.overflow=on?'hidden':''; }catch(e){} }
 // 신청 zip 업로드 핸들러
 (function(){
     var inp=document.getElementById('reqSpatialZip'); if(!inp)return;
     inp.addEventListener('change', async function(){
-        var st=document.getElementById('reqSpatialStatus'), det=document.getElementById('reqSpatialDetail');
+        var st=document.getElementById('reqSpatialStatus'), det=document.getElementById('reqSpatialDetail'), sb=document.getElementById('reqSpatialBtn');
         var file=inp.files&&inp.files[0]; if(!file)return;
-        st.textContent='읽는 중...'; det.textContent='';
+        st.textContent='읽는 중...'; det.textContent=''; if(sb)sb.classList.remove('is-loaded','is-failed'); req2Load(true,'공간데이터 읽는 중...');
         try{
             reqMaps=await reqBuildMaps(file);
-            st.textContent='읽기 완료 ✓';
+            st.textContent='읽기 완료 ✓'; if(sb)sb.classList.add('is-loaded');
             det.textContent='지역코드 '+(reqMaps.sig||'?')+' · 주출입구 '+reqMaps.entN.toLocaleString()+'개 · 기초구간 '+reqMaps.intN.toLocaleString()+'개(도로 '+reqMaps.roadN.toLocaleString()+'개) · 읍면동 '+reqMaps.emdN+'개';
             var bsc=document.getElementById('reqBasicSecCsv'), rsc=document.getElementById('reqRoadSecCsv'), bss=document.getElementById('reqBasicSecStatus'); if(bsc)bsc.disabled=false; if(rsc)rsc.disabled=false; if(bss)bss.textContent='기초구간 '+reqMaps.intN.toLocaleString()+'개 · 도로 '+reqMaps.roadN.toLocaleString()+'개 준비됨';
-        }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
+        }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; if(sb)sb.classList.add('is-failed'); }
+        finally{ req2Load(false); }
     });
 })();
 // ===== 건물번호판 매칭 (설치현황 출입구관리번호 → 신청 주출입구) =====
@@ -14335,7 +14346,7 @@ async function reqMatchBuilding(file, prog){
     inp.addEventListener('change', async function(){
         var st=document.getElementById('reqBuildingStatus'), det=document.getElementById('reqBuildingDetail');
         var files=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!files.length)return;
-        st.textContent='매칭 중...'+(files.length>1?(' ('+files.length+'개 파일 합침)'):''); det.textContent='';
+        st.textContent='매칭 중...'+(files.length>1?(' ('+files.length+'개 파일 합침)'):''); det.textContent=''; req2Load(true,'건물번호판 매칭 중...');
         try{
             var res=await reqMatchBuilding(files, function(m){st.textContent=m;});
             st.textContent='매칭 완료 ✓';
@@ -14354,6 +14365,7 @@ async function reqMatchBuilding(file, prog){
             if(ps)ps.textContent=hasPoly?('저장내용: 건물군·건물 폴리곤 포함됨 ('+res.total.toLocaleString()+'행)'):'저장내용: 폴리곤 없음(신청 통파일 재확인)';
             if(typeof reqUpdateDownload==='function')reqUpdateDownload();
         }catch(e){ reqBuildingFinal=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
+        finally{ req2Load(false); }
     });
 })();
 // ===== 사물주소판 매칭 (설치현황 + 사물주소 조회 좌표, 실패분 기초구간) =====
@@ -14393,7 +14405,7 @@ async function reqMatchObject(installFile, qmap){
 async function reqObjRun(){
     var det=document.getElementById('reqObjDetail');
     if(!reqObjInstallFile||!reqObjQueryMap){ if(det)det.textContent='설치현황·조회 엑셀 둘 다 올리면 매칭합니다.'; return; }
-    det.textContent='매칭 중...';
+    det.textContent='매칭 중...'; req2Load(true,'사물주소판 매칭 중...');
     try{
         var res=await reqMatchObject(reqObjInstallFile, reqObjQueryMap);
         var msg='사물주소판 '+res.total.toLocaleString()+'건 · 조회좌표 '+res.q+'건 · 기초구간 '+res.sec+'건(카이스검색추천)';
@@ -14403,6 +14415,7 @@ async function reqObjRun(){
         if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', msg+' — 매칭 완료', true);
         if(typeof reqUpdateDownload==='function')reqUpdateDownload();
     }catch(e){ reqObjectFinal=null; det.textContent='⚠ '+e.message; }
+    finally{ req2Load(false); }
 }
 (function(){
     var ei=document.getElementById('reqObjExcel'), qi=document.getElementById('reqObjQuery');
@@ -14494,19 +14507,23 @@ function req2SectionCsv(kind){
 (function(){ var b=document.getElementById('reqBasicSecCsv'); if(b)b.addEventListener('click',function(){ req2SectionCsv('basic'); }); var r=document.getElementById('reqRoadSecCsv'); if(r)r.addEventListener('click',function(){ req2SectionCsv('road'); }); })();
 // 주소정보시설물 전체 불러오기 — 파일명으로 자동 분류(좌표·조회 먼저, 설치현황 나중)
 async function reqAllLoad(files){
-    var det=document.getElementById('reqAllLoadDetail'), arr=Array.prototype.slice.call(files), log=[];
+    var det=document.getElementById('reqAllLoadDetail'), btn=document.getElementById('reqAllLoadBtn'), arr=Array.prototype.slice.call(files), log=[];
     var order=function(f){ var n=f.name; if(/조회/.test(n))return 0; if(/일괄변경/.test(n))return 1; return 2; };
     arr.sort(function(a,b){ return order(a)-order(b); });
-    for(var i=0;i<arr.length;i++){ var f=arr[i], n=f.name; try{
+    if(btn)btn.classList.remove('is-loaded'); req2Load(true,'전체 불러오는 중...');
+    try{
+    for(var i=0;i<arr.length;i++){ var f=arr[i], n=f.name; req2Load(true, n+' 처리 중...'); try{
         if(/건물번호판/.test(n)){ if(!reqMaps){ log.push(n+': 공간데이터 먼저'); continue; } await reqMatchBuilding(f); log.push('건물번호판 ✓'); }
         else if(/사물/.test(n)&&/조회/.test(n)){ reqObjQueryMap=await reqLoadObjQuery(f); log.push('사물 조회 ✓'); }
         else if(/사물/.test(n)){ reqObjInstallFile=f; log.push('사물 설치현황 ✓'); }
         else if(/도로명판|기초번호판|안내판/.test(n)){ var key=/기초번호판/.test(n)?'base':/안내판/.test(n)?'guide':(/예고/.test(n)?'road_planned':/이면/.test(n)?'road_side':'road_gen'); if(/일괄변경/.test(n)){ await req2CoordLoad(f,key); log.push(n.slice(0,10)+' 좌표 ✓'); } else { if(!reqCoordHas(key)){ log.push(n.slice(0,10)+': 일괄변경 먼저 필요'); continue; } await req2InstallLoad(f,key); log.push(n.slice(0,10)+' 매칭 ✓'); } }
         else log.push(n+': 종류 모름(건너뜀)');
     }catch(e){ log.push(n+': 오류 '+e.message); } }
-    if(reqObjInstallFile&&reqObjQueryMap)await reqObjRun();
+    if(reqObjInstallFile&&reqObjQueryMap){ req2Load(true,'사물주소판 매칭 중...'); await reqObjRun(); }
     if(det)det.textContent=log.join(' / ');
     if(typeof reqUpdateDownload==='function')reqUpdateDownload();
+    if(btn && log.some(function(x){return /✓/.test(x);}))btn.classList.add('is-loaded');
+    } finally { req2Load(false); }
 }
 function reqCoordHas(key){ return reqCoordExists(key); }
 function reqCoordExists(key){ try{ return !!(req2Coord[key]&&req2Coord[key].size); }catch(e){ return false; } }
@@ -14668,8 +14685,8 @@ async function req2InstallLoad(file, key){
 (function(){
     var detById={road_gen:'reqRoadDetail',road_planned:'reqRoadDetail',road_side:'reqRoadDetail',road_honor:'reqRoadDetail',base:'reqBaseDetail',guide:'reqGuideDetail'};
     var vlabel={road_gen:'일반도로명판',road_planned:'예고용도로명판',road_side:'이면도로명판',road_honor:'명예도로명판',base:'기초번호판',guide:'주소정보안내판'};
-    function bindCoord(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!fs.length)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 일괄변경 읽는 중...'; try{ var n=await req2CoordLoad(fs,key); var m=vlabel[key]+' 일괄변경 엑셀을 불러왔습니다'+(fs.length>1?(' '+fs.length+'개 합침'):'')+'(좌표 '+n.toLocaleString()+'건). 아래 「'+vlabel[key]+' 설치현황 불러오기 및 매칭」을 눌러 설치현황 엑셀을 선택하세요.'; if(det)det.textContent=m; req2PopupStatus(inputId, m, true); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }); }
-    function bindInstall(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!fs.length)return; var det=document.getElementById(detById[key]); if(!req2Coord[key]||!req2Coord[key].size){ var w='⚠ 먼저 '+vlabel[key]+' 일괄변경(좌표)을 불러오세요.'; if(det)det.textContent=w; req2PopupStatus(inputId, w, false); return; } if(det)det.textContent=vlabel[key]+' 설치현황 매칭 중'+(fs.length>1?(' ('+fs.length+'개 합침)'):'')+'...'; try{ var res=await req2InstallLoad(fs,key); var m=vlabel[key]+' '+res.rows.toLocaleString()+'건 · 좌표매칭 '+res.okXY.toLocaleString()+'건'+(res.okXY<res.rows?(' · 미매칭 '+(res.rows-res.okXY)+'건'):'')+' — 매칭 완료'; if(det)det.textContent=m; if(typeof req2FailList==='function')req2FailList(det, res.details, vlabel[key]+' 좌표 미매칭'); req2PopupStatus(inputId, m, true); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }); }
+    function bindCoord(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!fs.length)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 일괄변경 읽는 중...'; req2Load(true, vlabel[key]+' 일괄변경 읽는 중...'); try{ var n=await req2CoordLoad(fs,key); var m=vlabel[key]+' 일괄변경 엑셀을 불러왔습니다'+(fs.length>1?(' '+fs.length+'개 합침'):'')+'(좌표 '+n.toLocaleString()+'건). 아래 「'+vlabel[key]+' 설치현황 불러오기 및 매칭」을 눌러 설치현황 엑셀을 선택하세요.'; if(det)det.textContent=m; req2PopupStatus(inputId, m, true); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); }finally{ req2Load(false); } }); }
+    function bindInstall(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!fs.length)return; var det=document.getElementById(detById[key]); if(!req2Coord[key]||!req2Coord[key].size){ var w='⚠ 먼저 '+vlabel[key]+' 일괄변경(좌표)을 불러오세요.'; if(det)det.textContent=w; req2PopupStatus(inputId, w, false); return; } if(det)det.textContent=vlabel[key]+' 설치현황 매칭 중'+(fs.length>1?(' ('+fs.length+'개 합침)'):'')+'...'; req2Load(true, vlabel[key]+' 매칭 중...'); try{ var res=await req2InstallLoad(fs,key); var m=vlabel[key]+' '+res.rows.toLocaleString()+'건 · 좌표매칭 '+res.okXY.toLocaleString()+'건'+(res.okXY<res.rows?(' · 미매칭 '+(res.rows-res.okXY)+'건'):'')+' — 매칭 완료'; if(det)det.textContent=m; if(typeof req2FailList==='function')req2FailList(det, res.details, vlabel[key]+' 좌표 미매칭'); req2PopupStatus(inputId, m, true); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); }finally{ req2Load(false); } }); }
     bindCoord('reqRoadGenChange','road_gen'); bindInstall('reqRoadGenInstall','road_gen');
     bindCoord('reqRoadPlannedChange','road_planned'); bindInstall('reqRoadPlannedInstall','road_planned');
     bindCoord('reqRoadSideChange','road_side'); bindInstall('reqRoadSideInstall','road_side');
