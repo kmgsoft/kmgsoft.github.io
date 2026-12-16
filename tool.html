@@ -931,7 +931,7 @@ button{ margin-top:1px; margin-bottom:1px; }
     </details>
 
     <hr>
-    <details open id="modeLocalSpatial" class="mode-block">
+    <details id="modeLocalSpatial" class="mode-block">
     <summary class="mode-summary">① 현지(감독관) 공간데이터로 매칭 (추천) — 모든 시설물 한번에</summary>
     <div class="mode-note">감독관한테 받은 공간데이터(MAP 통파일)가 있으면 이걸로 하세요. 모든 시설물이 정확히 매칭됩니다. ※ 자료 받을 때 <b>보안시설물 포함</b>해서 받으세요.</div>
     <div id="downloadBrowserSupportNote">PC Chrome·Edge 권장 · 브라우저 기본 다운로드 위치로 저장</div>
@@ -6249,7 +6249,7 @@ button{ margin-top:1px; margin-bottom:1px; }
         });
         roadNameplateSavedContents.addEventListener('click', function() {
             showInstallationLoadDetails(
-                ['general', 'planned', 'sideStreet'],
+                ['general', 'planned', 'sideStreet', 'honorary'],
                 '도로명판'
             );
         });
@@ -7240,6 +7240,9 @@ button{ margin-top:1px; margin-bottom:1px; }
             if (datasetType === 'sideStreet') {
                 return sideStreetRoadNameplateRows;
             }
+            if (datasetType === 'honorary') {
+                return honoraryRoadNameplateRows;
+            }
             return roadNameplateRows;
         }
 
@@ -7254,7 +7257,9 @@ button{ margin-top:1px; margin-bottom:1px; }
                             ? '예고용 도로명판'
                             : datasetType === 'sideStreet'
                                 ? '이면도로명판'
-                                : '일반도로명판';
+                                : datasetType === 'honorary'
+                                    ? '명예도로명판'
+                                    : '일반도로명판';
         }
 
         function updateRoadNameplateDownloadControls() {
@@ -7323,6 +7328,8 @@ button{ margin-top:1px; margin-bottom:1px; }
                         : 0;
                 }
             });
+            // 명예도로명판(전용경로, 통계객체 없음)도 합본 도로명판 건수에 합산
+            roadStatistics.sourceRowCount += honoraryRoadNameplateRows.length;
             return [
                 {
                     key: 'buildingNumber',
