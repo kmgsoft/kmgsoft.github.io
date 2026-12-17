@@ -9275,6 +9275,9 @@ button{ margin-top:1px; margin-bottom:1px; }
                         .trim() || '없음';
                 }
                 function getBaseNumberplateFacility(row) {
+                    if (textOrNone(row.installationPlace) === '승강장용') {
+                        return '승강장용';
+                    }
                     var roadFacility = textOrNone(row.roadFacility);
                     if (roadFacility !== '없음' && roadFacility !== '기타') {
                         return roadFacility;
@@ -14816,7 +14819,7 @@ async function req2InstallLoad(file, key){
             name='명예도로명판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
         } else if(type==='base'){
             var br=ix(['한글도로명']),bm=ix(['기초번호판기초번호본번','기초번호본번']),bs=ix(['기초번호판기초번호부번','기초번호부번']),bu=ix(['주소정보시설사용대상코드','주소정보시설사용대상코드명','기초번호판사용대상코드명','사용대상']),bf=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']);
-            var road=T_(r[br]), mn=Z_(r[bm]), sn=Z_(r[bs]); front=(road==='없음'?'없음':road+' '+mn+(sn!=='0'?'-'+sn:'')).replace(/-0/g,''); use=T_(r[bu]); fac=T_(r[bf]); if(fac==='없음'||fac==='기타'){ var bp=ix(['설치장소구분코드명','설치장소구분코드']),bo=ix(['기초번호판설치시설물기타코드명','기초번호판설치시설물기타코드']),bc=ix(['설치시설물기타내용']); var pl=T_(r[bp]),oc=T_(r[bo]),ct=T_(r[bc]); fac=(pl!=='없음'&&pl!=='기타'&&pl!=='일반용')?pl:(oc!=='없음'&&oc!=='기타'&&oc!=='기타상세')?oc:(ct!=='없음'?ct:'기타'); } color='기초번호판';
+            var road=T_(r[br]), mn=Z_(r[bm]), sn=Z_(r[bs]); front=(road==='없음'?'없음':road+' '+mn+(sn!=='0'?'-'+sn:'')).replace(/-0/g,''); use=T_(r[bu]); var bp=ix(['설치장소구분코드명','설치장소구분코드']); fac=T_(r[bp])==='승강장용'?'승강장용':T_(r[bf]); if(fac==='없음'||fac==='기타'){ var bo=ix(['기초번호판설치시설물기타코드명','기초번호판설치시설물기타코드']),bc=ix(['설치시설물기타내용']); var pl=T_(r[bp]),oc=T_(r[bo]),ct=T_(r[bc]); fac=(pl!=='없음'&&pl!=='기타'&&pl!=='일반용')?pl:(oc!=='없음'&&oc!=='기타'&&oc!=='기타상세')?oc:(ct!=='없음'?ct:'기타'); } color='기초번호판';
             name='기초번호판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
         } else {
             var gr=ix(['한글도로명']),gsm=ix(['시작기초번호본번']),gss=ix(['시작기초번호부번']),gem=ix(['종료기초번호본번']),ges=ix(['종료기초번호부번']),gu=ix(['주소정보시설형식코드','주소정보시설형식코드명']),gf=ix(['설치장소상세코드','설치장소상세코드명']);
