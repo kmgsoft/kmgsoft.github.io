@@ -14234,41 +14234,49 @@ async function reqReadLayer(zip, base){
     return { rows:reqParseDbf(db), geoms:reqParseShp(sb) };
 }
 // 신청 zip에서 레이어 3개 읽어 매칭용 맵 구성 (zip안에 nested zip 있으면 한 번 풀어서 재시도)
-async function reqBuildMaps(file){
-    var zip=await JSZip.loadAsync(file);
+async function reqBuildMaps(file, prog){
+    var P=function(m,p){ try{ if(prog)prog(m,p); }catch(e){} };
+    P('압축 파일 내부 목록을 읽고 있습니다.',5); var zip=await JSZip.loadAsync(file);
     if(!reqFindEntry(zip,'TL_SPBD_ENTRC.shp')){ var inner=null; zip.forEach(function(p,f){ if(!f.dir && p.toLowerCase().slice(-4)==='.zip') inner=f; }); if(inner){ zip=await JSZip.loadAsync(await inner.async('arraybuffer')); } }
-    var entL=await reqReadLayer(zip,'TL_SPBD_ENTRC'), intL=await reqReadLayer(zip,'TL_SPRD_INTRVL'), manL=await reqReadLayer(zip,'TL_SPRD_MANAGE');
+    P('주출입구(TL_SPBD_ENTRC) 읽는 중...',15); var entL=await reqReadLayer(zip,'TL_SPBD_ENTRC'); P('기초구간(TL_SPRD_INTRVL) 읽는 중...',30); var intL=await reqReadLayer(zip,'TL_SPRD_INTRVL'); P('도로구간(TL_SPRD_MANAGE) 읽는 중...',45); var manL=await reqReadLayer(zip,'TL_SPRD_MANAGE');
     if(!entL) throw new Error('신청 공간데이터에 주출입구(TL_SPBD_ENTRC)가 없습니다. 올바른 통파일인지 확인하세요.');
     var entrc=new Map(), entrcMeta=new Map(), sig='';
     for(var i=0;i<entL.rows.length;i++){ var r=entL.rows[i], g=entL.geoms[i]; if(!g||!g[0])continue; sig=r.SIG_CD||sig; var ek=r.SIG_CD+'|'+parseInt(r.ENT_MAN_NO,10); entrc.set(ek, g[0]); entrcMeta.set(ek, {bul:String(r.BUL_MAN_NO||'').trim(), eqb:String(r.EQB_MAN_SN||'').trim()}); }
     var road2man=new Map(), man2intr=new Map();
     if(manL){ for(var m=0;m<manL.rows.length;m++){ var mr=manL.rows[m]; if(!mr.RN||!mr.RDS_MAN_NO)continue; if(!road2man.has(mr.RN))road2man.set(mr.RN,new Set()); road2man.get(mr.RN).add(mr.RDS_MAN_NO); } }
     if(intL){ for(var k=0;k<intL.rows.length;k++){ var ir=intL.rows[k], ig=intL.geoms[k]; if(!ig)continue; var c=reqCentroid(ig); if(!c)continue; if(!man2intr.has(ir.RDS_MAN_NO))man2intr.set(ir.RDS_MAN_NO,[]); man2intr.get(ir.RDS_MAN_NO).push({odd:parseInt(ir.ODD_BSI_MN,10),eve:parseInt(ir.EVE_BSI_MN,10),c:c}); } }
-    var buld=new Map(), buldPoly=new Map(), buldMain=new Map(); var bldL=await reqReadLayer(zip,'TL_SPBD_BULD');
+    var buld=new Map(), buldPoly=new Map(), buldMain=new Map(); P('건물(TL_SPBD_BULD) 읽는 중...',60); var bldL=await reqReadLayer(zip,'TL_SPBD_BULD');
     if(bldL){ for(var b=0;b<bldL.rows.length;b++){ var brow=bldL.rows[b], bgeo=bldL.geoms[b]; if(!bgeo)continue; var bc=reqCentroid(bgeo); if(!bc)continue; var bul=String(brow.BUL_MAN_NO||'').trim(), eqb=String(brow.EQB_MAN_SN||'').trim(); var bmain=parseInt(brow.BULD_MNNM,10); var bk=brow.RDS_MAN_NO+'|'+bmain+'|'+parseInt(brow.BULD_SLNO||'0',10); if(!buld.has(bk))buld.set(bk,{c:bc,bul:bul,eqb:eqb}); if(bul&&!buldPoly.has(bul))buldPoly.set(bul,bgeo); if(eqb&&Number.isFinite(bmain)){ var mk=brow.RDS_MAN_NO+'|'+bmain; if(!buldMain.has(mk))buldMain.set(mk,eqb); } } }
-    var eqbPoly=new Map(); var eqbL=await reqReadLayer(zip,'TL_SPBD_EQB');
+    var eqbPoly=new Map(); P('건물군(TL_SPBD_EQB) 읽는 중...',75); var eqbL=await reqReadLayer(zip,'TL_SPBD_EQB');
     if(eqbL){ for(var q2=0;q2<eqbL.rows.length;q2++){ var qr=eqbL.rows[q2], qg=eqbL.geoms[q2]; if(!qg)continue; var es2=String(qr.EQB_MAN_SN||'').trim(); if(es2&&!eqbPoly.has(es2))eqbPoly.set(es2,qg); } }
-    var emd=[]; var es=reqFindEntry(zip,'TL_SCCO_EMD.shp'), ed=reqFindEntry(zip,'TL_SCCO_EMD.dbf');
+    P('읍면동(TL_SCCO_EMD) 읽는 중...',88); var emd=[]; var es=reqFindEntry(zip,'TL_SCCO_EMD.shp'), ed=reqFindEntry(zip,'TL_SCCO_EMD.dbf');
     if(es&&ed){ var erows=reqParseDbf(await ed.async('arraybuffer')), epoly=reqParseShpPoly(await es.async('arraybuffer')); for(var q=0;q<epoly.length;q++){ if(!epoly[q]||!epoly[q].length)continue; emd.push({nm:(erows[q]&&erows[q].EMD_KOR_NM)||'', rings:epoly[q], bb:reqBbox(epoly[q])}); } }
     var sigName=''; var sd=reqFindEntry(zip,'TL_SCCO_SIG.dbf'); if(sd){ try{ var srows=reqParseDbf(await sd.async('arraybuffer')); if(srows.length){ sigName=srows[0].SIG_KOR_NM||srows[0].SIG_NM||''; } }catch(e){} }
-    return { entrc:entrc, entrcMeta:entrcMeta, road2man:road2man, man2intr:man2intr, buld:buld, buldPoly:buldPoly, buldMain:buldMain, eqbPoly:eqbPoly, emd:emd, sig:sig, sigName:sigName, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0), emdN:emd.length, buldN:buld.size };
+    P('정리 중...',97);
+    var L=function(label,code,n,ok,why){ return {label:label,code:code,n:n,success:ok,reason:why}; };
+    var layers=[L('주출입구','TL_SPBD_ENTRC',entL.rows.length,true,''), L('기초구간','TL_SPRD_INTRVL',intL?intL.rows.length:0,!!intL,'파일 없음 — 기초구간 추정·기초구간 다운로드 불가'), L('도로구간','TL_SPRD_MANAGE',manL?manL.rows.length:0,!!manL,'파일 없음 — 기초구간 추정(도로명→구간) 불가'), L('건물','TL_SPBD_BULD',bldL?bldL.rows.length:0,!!bldL,'파일 없음 — 건물번호판 건물 폴리곤 보완 불가'), L('건물군','TL_SPBD_EQB',eqbL?eqbL.rows.length:0,!!eqbL,'파일 없음 — 건물번호판 건물군 보완 불가'), L('읍면동','TL_SCCO_EMD',emd.length,!!(es&&ed),'파일 없음 — 좌표로 읍면동 채우기 불가(설치현황 읍면동만 사용)'), L('시군구','TL_SCCO_SIG',sigName?1:0,!!sigName,'파일 없음 — 지오코딩 주소에 시군구명 생략')];
+    return { layers:layers, entrc:entrc, entrcMeta:entrcMeta, road2man:road2man, man2intr:man2intr, buld:buld, buldPoly:buldPoly, buldMain:buldMain, eqbPoly:eqbPoly, emd:emd, sig:sig, sigName:sigName, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0), emdN:emd.length, buldN:buld.size };
 }
 // 공용 로딩 오버레이 토글(①처럼 전체화면 로딩)
 function req2Load(on,msg,pct){ var o=document.getElementById('req2Loading'); if(!o)return; if(msg){ var m=o.querySelector('.req2-loading-msg'); if(m)m.textContent=msg+(typeof pct==='number'?(' '+Math.round(pct)+'%'):''); } var bar=o.querySelector('.req2-loading-bar'); if(bar){ if(typeof pct==='number'){ bar.classList.remove('indet'); bar.style.marginLeft='0'; bar.style.width=Math.max(3,Math.min(100,pct))+'%'; } else { bar.classList.add('indet'); bar.style.width='35%'; } } o.hidden=!on; try{ document.body.style.overflow=on?'hidden':''; }catch(e){} }
+// ①과 같은 공간데이터 로딩창(제목·문구·진행바·%) 표시/숨김
+function req2SpatialLoading(on,msg,pct){ var o=document.getElementById('spatialLoadingOverlay'); if(!o){ req2Load(on,msg,pct); return; } var t=document.getElementById('spatialLoadingTitle'), m=document.getElementById('spatialLoadingMessage'), pr=document.getElementById('spatialLoadingProgress'), pc=document.getElementById('spatialLoadingPercent'); if(on){ if(t)t.textContent='공간데이터 확인 중...'; if(msg&&m)m.textContent=msg; if(typeof pct==='number'){ if(pr)pr.value=pct; if(pc)pc.textContent=Math.round(pct)+'%'; } o.hidden=false; document.body.style.overflow='hidden'; } else { o.hidden=true; document.body.style.overflow=''; } }
+// ①과 같은 공간데이터 불러오기 결과창(성공/실패 레이어 목록)
+function req2SpatialResult(fileName, layers, fatal){ var ov=document.getElementById('spatialResultOverlay'), sm=document.getElementById('spatialResultSummary'), dt=document.getElementById('spatialResultDetails'); if(!ov||!sm||!dt){ alert(fatal?('공간데이터 불러오기 실패\n'+fatal):'공간데이터 불러오기 완료'); return; } layers=layers||[]; var ok=layers.filter(function(x){return x.success;}), ng=layers.filter(function(x){return !x.success;}); var outcome=fatal?'전체 실패':(ng.length===0?'전체 성공':(ok.length?'일부 성공':'전체 실패')); sm.textContent=outcome+(fatal?'':(' · 전체 '+layers.length+'개 / 성공 '+ok.length+'개 / 실패 '+ng.length+'개'))+(fileName?(' · '+fileName):''); dt.textContent=''; var sec=function(title,arr,isF){ var h=document.createElement('h3'); h.textContent=title+' ('+arr.length+')'; h.className=isF?'spatial-failure':'spatial-success'; dt.appendChild(h); if(!arr.length){ var e=document.createElement('p'); e.textContent='없음'; dt.appendChild(e); return; } var ul=document.createElement('ul'); arr.forEach(function(x){ var li=document.createElement('li'); li.textContent=x.label+' — '+x.code+(isF?(' — 실패: '+x.reason):(' — '+Number(x.n).toLocaleString()+'개')); if(isF)li.className='spatial-failure'; ul.appendChild(li); }); dt.appendChild(ul); }; if(fatal){ var p=document.createElement('p'); p.className='spatial-failure'; p.style.whiteSpace='pre-line'; p.textContent='실패 원인: '+fatal+'\n\n확인하세요:\n· 주소기반산업지원서비스에서 승인받아 받은 신청 공간데이터 통파일(zip)인지\n· zip 안에 TL_SPBD_ENTRC(주출입구) shp·dbf·shx가 있는지\n· 다운로드가 덜 됐거나 손상된 파일이 아닌지(다시 받아보기)\n· ①번(현지·감독관) MAP 파일을 ②에 올린 건 아닌지'; dt.appendChild(p); } else { sec('성공',ok,false); sec('실패',ng,true); } ov.hidden=false; try{ ov.focus(); }catch(e){} }
 // 신청 zip 업로드 핸들러
 (function(){
     var inp=document.getElementById('reqSpatialZip'); if(!inp)return;
     inp.addEventListener('change', async function(){
         var st=document.getElementById('reqSpatialStatus'), det=document.getElementById('reqSpatialDetail'), sb=document.getElementById('reqSpatialBtn');
         var file=inp.files&&inp.files[0]; if(!file)return;
-        st.textContent='읽는 중...'; det.textContent=''; if(sb)sb.classList.remove('is-loaded','is-failed'); req2Load(true,'공간데이터 읽는 중...');
+        st.textContent='읽는 중...'; det.textContent=''; if(sb)sb.classList.remove('is-loaded','is-failed'); req2SpatialLoading(true,'압축 파일 내부 목록을 읽고 있습니다.',0); var fatalMsg=null;
         try{
-            reqMaps=await reqBuildMaps(file);
+            reqMaps=await reqBuildMaps(file, function(m,p){ req2SpatialLoading(true,m,p); });
             st.textContent='읽기 완료 ✓'; if(sb)sb.classList.add('is-loaded');
             det.textContent='지역코드 '+(reqMaps.sig||'?')+' · 주출입구 '+reqMaps.entN.toLocaleString()+'개 · 기초구간 '+reqMaps.intN.toLocaleString()+'개(도로 '+reqMaps.roadN.toLocaleString()+'개) · 읍면동 '+reqMaps.emdN+'개';
             var bsc=document.getElementById('reqBasicSecCsv'), rsc=document.getElementById('reqRoadSecCsv'), bss=document.getElementById('reqBasicSecStatus'); if(bsc)bsc.disabled=false; if(rsc)rsc.disabled=false; if(bss)bss.textContent='기초구간 '+reqMaps.intN.toLocaleString()+'개 · 도로 '+reqMaps.roadN.toLocaleString()+'개 준비됨';
-        }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; if(sb)sb.classList.add('is-failed'); }
-        finally{ req2Load(false); }
+        }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; if(sb)sb.classList.add('is-failed'); fatalMsg=(e&&e.message)||String(e); }
+        finally{ req2SpatialLoading(false); req2SpatialResult(file.name, reqMaps?reqMaps.layers:[], fatalMsg); }
     });
 })();
 // ===== 건물번호판 매칭 (설치현황 출입구관리번호 → 신청 주출입구) =====
