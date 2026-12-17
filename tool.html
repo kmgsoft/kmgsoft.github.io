@@ -3884,7 +3884,8 @@ button{ margin-top:1px; margin-bottom:1px; }
             { key: 'frontStartSub', label: '시작기초번호부번', candidates: ['시작기초번호부번'], required: false },
             { key: 'frontEndMain', label: '종료기초번호본번', candidates: ['종료기초번호본번'], required: true },
             { key: 'frontEndSub', label: '종료기초번호부번', candidates: ['종료기초번호부번'], required: false },
-            { key: 'useType', label: '설치지점설명', candidates: ['설치지점설명'], required: false },
+            { key: 'useType', label: '주소정보시설형식코드', candidates: ['주소정보시설형식코드', '주소정보시설형식코드명'], required: false },
+            { key: 'facility', label: '설치장소상세코드', candidates: ['설치장소상세코드', '설치장소상세코드명'], required: false },
             { key: 'width', label: '주소정보시설가로값', candidates: ['주소정보시설가로값', '가로'], required: false },
             { key: 'height', label: '주소정보시설세로값', candidates: ['주소정보시설세로값', '세로'], required: false },
             { key: 'legalDong', label: '법정동코드', candidates: ['법정동코드', '법정동'], required: false },
@@ -9345,7 +9346,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                                 ).replace(/-0(?=\s|$)/g, '');
                     var useType = textOrNone(excelRow.useType);
                     var facility = isAddressGuideFormat
-                        ? useType
+                        ? textOrNone(excelRow.facility)
                         : isBasicNumberplateFormat
                             ? getBaseNumberplateFacility(excelRow)
                             : textOrNone(excelRow.facility);
@@ -14814,13 +14815,13 @@ async function req2InstallLoad(file, key){
             front=T_(r[hr2]); use=T_(r[hu]); fac=T_(r[hf]); dirOut=T_(r[hdir]); color='명예도로명판';
             name='명예도로명판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
         } else if(type==='base'){
-            var br=ix(['한글도로명']),bm=ix(['기초번호판기초번호본번','기초번호본번']),bs=ix(['기초번호판기초번호부번','기초번호부번']),bu=ix(['기초번호판사용대상코드명','사용대상','주소정보시설사용대상코드명']),bf=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']);
+            var br=ix(['한글도로명']),bm=ix(['기초번호판기초번호본번','기초번호본번']),bs=ix(['기초번호판기초번호부번','기초번호부번']),bu=ix(['주소정보시설사용대상코드','주소정보시설사용대상코드명','기초번호판사용대상코드명','사용대상']),bf=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']);
             var road=T_(r[br]), mn=Z_(r[bm]), sn=Z_(r[bs]); front=(road==='없음'?'없음':road+' '+mn+(sn!=='0'?'-'+sn:'')).replace(/-0/g,''); use=T_(r[bu]); fac=T_(r[bf]); color='기초번호판';
             name='기초번호판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
         } else {
-            var gr=ix(['한글도로명']),gsm=ix(['시작기초번호본번']),gss=ix(['시작기초번호부번']),gem=ix(['종료기초번호본번']),ges=ix(['종료기초번호부번']),gu=ix(['설치지점설명']);
+            var gr=ix(['한글도로명']),gsm=ix(['시작기초번호본번']),gss=ix(['시작기초번호부번']),gem=ix(['종료기초번호본번']),ges=ix(['종료기초번호부번']),gu=ix(['주소정보시설형식코드','주소정보시설형식코드명']),gf=ix(['설치장소상세코드','설치장소상세코드명']);
             var sN=req2NumPart(r[gsm],r[gss]), eN=req2NumPart(r[gem],r[ges]), rd=T_(r[gr]);
-            front=([rd==='없음'?'':rd,sN].filter(Boolean).join(' ')+(eN?' ↔ '+eN:'')).replace(/-0/g,'').trim()||'없음'; use=T_(r[gu]); fac=use; color='주소정보안내판';
+            front=([rd==='없음'?'':rd,sN].filter(Boolean).join(' ')+(eN?' ↔ '+eN:'')).replace(/-0/g,'').trim()||'없음'; use=T_(r[gu]); fac=T_(r[gf]); color='주소정보안내판';
             name='주소정보안내판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
         }
         var emd16=(ciEmd>=0?String(r[ciEmd]||'').trim():'')||reqEmdName(p5179);
