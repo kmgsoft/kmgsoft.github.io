@@ -8001,8 +8001,10 @@ button{ margin-top:1px; margin-bottom:1px; }
                     (inputIndex + 1).toLocaleString() + '/' +
                     fileList.length.toLocaleString() + '개'
                 );
+                // 전체불러오기는 설치현황 기준: 설치현황이 아닌 파일(일괄등록·일괄변경·조회 등)은 보고 없이 건너뜀
+                var skipQuietly = !expectedDatasetType && !/설치현황/.test(file.name);
                 if (!/\.xlsx?$/i.test(file.name)) {
-                    errors.push(file.name + ': 엑셀 파일(.xls 또는 .xlsx)이 아닙니다.');
+                    if (!skipQuietly) errors.push(file.name + ': 엑셀 파일(.xls 또는 .xlsx)이 아닙니다.');
                     continue;
                 }
                 var filenameHint = getBulkFacilityDatasetType(file.name);
@@ -8010,6 +8012,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                 try {
                     headers = await inspectBulkFacilityHeaders(file);
                 } catch (error) {
+                    if (skipQuietly) continue;
                     errors.push(
                         file.name + ': 엑셀 제목 행을 읽지 못했습니다. ' +
                         (error && error.message ? error.message : String(error))
@@ -8022,6 +8025,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                     expectedDatasetType
                 );
                 if (!datasetType) {
+                    if (skipQuietly) continue;
                     errors.push(
                         file.name +
                         ': 엑셀 열 제목에서 지원하는 설치현황 형식을 확인하지 못했습니다.'
@@ -8071,6 +8075,9 @@ button{ margin-top:1px; margin-bottom:1px; }
             }
             if (imports.length === 0) {
                 setSpatialLoading(false);
+                if (errors.length === 0 && !expectedDatasetType) {
+                    if (typeof kmgWarnBox === 'function') kmgWarnBox('⛔ 설치현황 파일이 없습니다', '전체 불러오기는 설치현황 엑셀을 기준으로 합니다. 설치현황 파일을 같이 선택하세요.', '선택한 파일 중 설치현황 엑셀이 없습니다.');
+                }
                 if (errors.length > 0) {
                     alert(
                         '전체 불러오기를 시작하지 않았습니다.\n' +
@@ -14660,7 +14667,7 @@ async function reqAllLoad(files){
         if(K.objInstall.length){ reqObjInstallFile=K.objInstall; }
         if(reqObjInstallFile&&reqObjQueryMap){ req2Load(true,'사물주소판 매칭...', 85); try{ await reqObjRun(); objRan=true; log.push('사물주소판'+(K.objInstall.length>1?(' ('+K.objInstall.length+'개 합침)'):'')+' ✓'); }catch(e){ log.push('사물주소판 오류: '+e.message); warnAll.push('⛔ 사물주소판: '+e.message); } } else if(K.objInstall.length){ log.push('사물주소판: 사물주소 조회 엑셀도 필요'); warnAll.push('⛔ 사물주소판: 「사물주소 조회」 엑셀이 없어 불러오지 않았습니다.\n   → 사물주소판 설치현황과 사물주소 조회 엑셀을 같이 선택하세요.'); }
         if(objRan&&reqObjectFinal&&reqObjectFinal.length&&!reqMaps){ var oz=reqObjectFinal.filter(function(r){return Number(r[1])===0&&Number(r[2])===0;}).length; if(oz)warnAll.push('⚠ 사물주소판: 공간데이터가 없어 조회 엑셀에 없는 '+oz.toLocaleString()+'건은 좌표 0(카이스검색)으로 들어갔습니다(리스트 누락 없음).\n   → 공간데이터를 올리고 다시 불러오면 기초구간으로 보완됩니다.'); }
-        K.unknown.forEach(function(f){ log.push((f.name||'파일')+': 종류 판별 실패'); });
+        K.unknown.forEach(function(f){ if(/설치현황/.test(f.name||'')){ log.push((f.name||'파일')+': 종류 판별 실패'); warnAll.push('⛔ '+(f.name||'파일')+': 설치현황 형식(열 제목)을 확인하지 못했습니다.'); } });
         var dq=req2DupDefer||[]; req2DupDefer=null; if(dq.length){ var dm=await req2DupResolve(dq); if(dm!=='none'){ var dl=[]; dq.forEach(function(it){ var d=req2DupInfo[it.key]; if(d&&d.extra)dl.push(REQ2_DUP_LABEL[it.key]+' '+d.serials.length.toLocaleString()+'종(추가 '+d.extra.toLocaleString()+'건)'); }); log.push('⚠ 중복 일련번호: '+dl.join(', ')+' → '+(dm==='exclude'?'중복 제외하고 저장':dm==='keep'?'중복 포함해 저장':dm==='cancel'?'취소 — 이번에 불러온 시설물 기존 저장내용 지움':'취소 — 기존 저장내용 유지, 이번 파일 저장 안 함')); if(/^cancel/.test(dm))log=log.map(function(x){return /^사물주소 조회/.test(x)?x:x.replace(/ ✓$/,' (취소됨)');}); } }
         if(det)det.textContent='';
         if(typeof reqUpdateDownload==='function')reqUpdateDownload();
