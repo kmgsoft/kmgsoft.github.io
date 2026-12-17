@@ -14428,11 +14428,11 @@ async function reqMatchObject(installFile, qmap){
     var ci={seq:ix('No'),serial:ix('사물주소판관리번호'),sno:ix('사물주소일련번호'),status:ix('설치상태코드'),road:ix('도로명'),mn:ix('사물본번'),sn:ix('사물부번'),nm:ix('사물명'),type:ix('사물유형코드'),w:ix('사물주소판가로길이값'),h:ix('사물주소판세로길이값'),dong:ix('행정구역')};
     var _bO=(typeof req2Setting==='function'&&req2Setting('req2DongBasis'))||'법정동'; var _cO=_bO==='행정동'?['행정동명','행정동코드','행정동']:['법정동명','법정동코드','법정읍면동명','읍면동명','법정동']; var ciEmdO=-1; for(var _kO=0;_kO<_cO.length;_kO++){var _iO=ix(_cO[_kO]); if(_iO>=0){ciEmdO=_iO;break;}}
     if(ci.serial<0) throw new Error('사물주소판관리번호 열을 찾지 못했습니다.');
-    var rows=[], qN=0, secN=0, noneN=0, details=[];
+    var rows=[], qN=0, secN=0, noneN=0, geoN=0, geoTry=0, details=[]; var ciSigO=(function(){ var c=['시군구명','시군구','행정구역']; for(var k=0;k<c.length;k++){ var ii=ix(c[k]); if(ii>=0)return ii; } return -1; })();
     for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var serial=String(r[ci.serial]||'').trim(); if(!serial)continue;
         var p5179=null, flag='';
         var q=qmap&&qmap.get(String(r[ci.sno]||'').trim());
-        if(q){p5179=q;qN++;} else { var e=reqEstimateSection(r[ci.road],r[ci.mn]); var adrO=(T_(r[ci.road])||'')+' '+Z_(r[ci.mn])+(Z_(r[ci.sn])!=='0'?'-'+Z_(r[ci.sn]):''); if(e){p5179=e;secN++;details.push({serial:serial,addr:adrO.trim(),reason:'기초구간 추정',problem:'조회 엑셀에 사물주소일련번호 없음(폐지 등, 카이스검색 필요)'});}else{noneN++;details.push({serial:serial,addr:adrO.trim(),reason:'좌표못찾음',problem:'조회 엑셀·기초구간 모두 매칭 실패'});} flag=REQ_FLAG_KAIS; }
+        if(q){p5179=q;qN++;} else { var e=reqEstimateSection(r[ci.road],r[ci.mn]); var adrO=(T_(r[ci.road])||'')+' '+Z_(r[ci.mn])+(Z_(r[ci.sn])!=='0'?'-'+Z_(r[ci.sn]):''); if(e){p5179=e;secN++;details.push({serial:serial,addr:adrO.trim(),reason:'기초구간 추정',problem:'조회 엑셀에 사물주소일련번호 없음(폐지 등, 카이스검색 필요)'});}else{ var gw=null; if(geoTry<REQ_GEOCODE_CAP && String(r[ci.road]||'').trim()){ geoTry++; var gaddr=((ciSigO>=0?String(r[ciSigO]||'').trim():'')||((reqMaps&&reqMaps.sigName)||''))+' '+adrO.trim(); gw=await reqGeocode(gaddr.trim()); await new Promise(function(rs){setTimeout(rs,120);}); } if(gw){ try{ p5179=proj4('EPSG:4326','EPSG:5179',[gw[1],gw[0]]); }catch(x){ p5179=null; } geoN++; details.push({serial:serial,addr:adrO.trim(),reason:'지오코딩(카이스검색)',problem:'조회 엑셀에 없음'+(reqMaps?'·기초구간 실패':'(공간데이터 없음)')+' → 주소 지오코딩으로 대략 위치'}); } else { noneN++;details.push({serial:serial,addr:adrO.trim(),reason:'좌표못찾음',problem:'조회 엑셀·기초구간·지오코딩 모두 실패'}); } } flag=REQ_FLAG_KAIS; }
         var road=T_(r[ci.road]); var front=road==='없음'?'없음':road+' '+Z_(r[ci.mn])+'-'+Z_(r[ci.sn]); var fa=front.replace(/-0/g,'');
         var use=T_(r[ci.nm]), fac=T_(r[ci.type]), st=T_(r[ci.status]);
         var pt=p5179?reqToWgs(p5179):[0,0]; var emd=(ciEmdO>=0?String(r[ciEmdO]||'').trim():'')||reqEmdName(p5179);
@@ -14440,7 +14440,7 @@ async function reqMatchObject(installFile, qmap){
         rows.push([rows.length+1,pt[0],pt[1],String(r[ci.seq]||'').trim(),serial,name,st,'미점검',fa,use,fac,'사물주소판',NUM_(r[ci.w]),NUM_(r[ci.h]),'없음','없음',emd,'점검전'+flag]);
     }
     reqObjectFinal=rows;
-    return {total:rows.length,q:qN,sec:secN,none:noneN,details:details};
+    return {total:rows.length,q:qN,sec:secN,geo:geoN,none:noneN,details:details};
 }
 // 두 파일 다 올라오면 매칭 실행
 async function reqObjRun(){
@@ -14450,9 +14450,10 @@ async function reqObjRun(){
     try{
         var res=await reqMatchObject(reqObjInstallFile, reqObjQueryMap);
         var msg='사물주소판 '+res.total.toLocaleString()+'건 · 조회좌표 '+res.q+'건 · 기초구간 '+res.sec+'건(카이스검색추천)';
+        if(res.geo)msg+=' · 지오코딩 '+res.geo+'건(카이스검색추천)';
         if(res.none)msg+=' · 좌표못찾음 '+res.none+'건(0,0)';
-        if(!reqMaps&&(res.sec+res.none)>0)msg+=' · ⚠공간데이터를 안 불러와서 조회 실패분 기초구간 보완 안 됨';
-        det.textContent=msg; kaisNotice('사물주소판',reqObjectFinal,'사물주소 조회 좌표',[['기초구간',res.sec],['좌표못찾음',res.none]]);
+        if(!reqMaps&&(res.geo+res.none)>0)msg+=' · ⚠공간데이터 없어서 기초구간 보완 대신 지오코딩만 시도';
+        det.textContent=msg; kaisNotice('사물주소판',reqObjectFinal,'사물주소 조회 좌표',[['기초구간',res.sec],['지오코딩',res.geo],['좌표못찾음',res.none]]);
         if(typeof req2FailList==='function')req2FailList(det, res.details, '사물주소판 조회좌표 매칭 실패(폴백)');
         if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', msg+' — 매칭 완료', true);
         if(typeof reqUpdateDownload==='function')reqUpdateDownload();
