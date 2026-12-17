@@ -14307,7 +14307,7 @@ async function reqReadAoa(file){
     return XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
 }
 // 같은 시설물을 쪼개 올린 여러 설치현황 파일을 1개 AOA로 합침(헤더는 첫 파일, 데이터행은 전부 이어붙임)
-async function reqReadAoaMerged(files, marker){ files=Array.isArray(files)?files:[files]; var merged=null; for(var i=0;i<files.length;i++){ var a=await reqReadAoa(files[i]); var hr=reqFindHeaderRow(a,marker); if(hr<0)hr=0; if(!merged){ merged=a.slice(0,hr+1); } for(var j=hr+1;j<a.length;j++)merged.push(a[j]); } return merged||[]; }
+async function reqReadAoaMerged(files, marker){ files=Array.isArray(files)?files:[files]; var merged=null; for(var i=0;i<files.length;i++){ var a=await reqReadAoa(files[i]); var hr=reqFindHeaderRow(a,marker); if(hr<0)hr=0; if(!merged){ merged=a.slice(0,hr+1); } for(var j=hr+1;j<a.length;j++){ if(a[j]){ try{ a[j].__f=files[i].name||''; }catch(e){} } merged.push(a[j]); } } return merged||[]; }
 // mustHave 셀이 있는 헤더행 인덱스 찾기(상단 8행 내)
 function reqFindHeaderRow(aoa, mustHave){
     for(var i=0;i<Math.min(8,aoa.length);i++){ var row=aoa[i]||[]; for(var c=0;c<row.length;c++){ if(String(row[c]).trim()===mustHave) return i; } } return -1;
@@ -14357,7 +14357,7 @@ async function reqMatchBuilding(file, prog){
     var items=[], entN=0;
     for(var i=hr+1;i<aoa.length;i++){
         var r=aoa[i]||[], serial=String(r[ci.serial]||'').trim(); if(!serial)continue;
-        var o={seq:String(r[ci.seq]||'').trim(),serial:serial,status:String(r[ci.status]||'').trim(),road:String(r[ci.road]||'').trim(),mn:String(r[ci.mn]||'').trim(),sn:String(r[ci.sn]||'').trim(),use:String(r[ci.use]||'').trim(),buse:String(r[ci.buse]||'').trim(),w:String(r[ci.w]||'').trim(),h:String(r[ci.h]||'').trim(),dong:String(r[ci.dong]||'').trim(),p5179:null,flag:''};
+        var o={f:r.__f||'',seq:String(r[ci.seq]||'').trim(),serial:serial,status:String(r[ci.status]||'').trim(),road:String(r[ci.road]||'').trim(),mn:String(r[ci.mn]||'').trim(),sn:String(r[ci.sn]||'').trim(),use:String(r[ci.use]||'').trim(),buse:String(r[ci.buse]||'').trim(),w:String(r[ci.w]||'').trim(),h:String(r[ci.h]||'').trim(),dong:String(r[ci.dong]||'').trim(),p5179:null,flag:''};
         var key=reqEntranceKey(r[ci.ent]); if(key){ var p=reqMaps.entrc.get(key); if(p){o.p5179=p;entN++; var mt=reqMaps.entrcMeta&&reqMaps.entrcMeta.get(key); if(mt){o.bul=mt.bul;o.eqb=mt.eqb;} } }
         items.push(o);
     }
@@ -14385,9 +14385,9 @@ async function reqMatchBuilding(file, prog){
         var pt=it.wgs?it.wgs:(it.p5179?reqToWgs(it.p5179):[0,0]);
         var emd=(it.dong||'')||reqEmdName(it.p5179);
         var name=nameAddr+'__'+use+'__'+st+it.flag;
-        rows.push([rows.length+1,pt[0],pt[1],it.seq,it.serial,name,st,'미점검',roadAddr,use,T_(it.buse),'건물번호판',NUM_(it.w),NUM_(it.h),'없음','없음',emd,'점검전'+it.flag]);
+        rows.push(Object.assign([rows.length+1,pt[0],pt[1],it.seq,it.serial,name,st,'미점검',roadAddr,use,T_(it.buse),'건물번호판',NUM_(it.w),NUM_(it.h),'없음','없음',emd,'점검전'+it.flag],{__f:it.f||''}));
     }
-    reqBuildingFinal=rows; reqBuildingItems=items;
+    req2Prev.building={f:reqBuildingFinal,i:reqBuildingItems}; reqBuildingFinal=rows; reqBuildingItems=items;
     return {total:items.length,ent:entN,bld:bldN,bg:bgN,sec:secN,none:noneN,details:details};
 }
 // 건물번호판 매칭 결과 화면표시(상태·요약·실패상세·폴리곤·위치추측 안내) — 개별/전체불러오기 공용
@@ -14415,7 +14415,7 @@ function reqShowBuildingResult(res){
         try{
             var res=await reqMatchBuilding(files, function(m){ st.textContent=m; var mm=/(\d[\d,]*)\s*\/\s*(\d[\d,]*)/.exec(m); if(mm)req2Load(true,'건물번호판 '+m, Math.round(+mm[1].replace(/,/g,'')/+mm[2].replace(/,/g,'')*100)); });
             reqShowBuildingResult(res);
-            var dmB=await req2DupAfter('building', files); if(dmB==='cancel'){ st.textContent='중복 확인 취소'; det.textContent='중복 확인을 취소해서 건물번호판을 저장하지 않았습니다.'; } else if(req2DupText('building')){ det.textContent+=req2DupText('building').replace(/^, /,' · '); }
+            var dmB=await req2DupAfter('building', files); if(dmB==='cancel'){ st.textContent='중복 확인 취소'; det.textContent='중복 확인 취소 — 건물번호판 기존 저장내용을 지웠습니다. 다시 업로드하세요.'; } else if(dmB==='cancel_keep'){ det.textContent='중복 확인 취소 — 기존 저장내용 유지, 이번 파일은 저장하지 않았습니다.'; } else if(req2DupText('building')){ det.textContent+=req2DupText('building').replace(/^, /,' · '); }
             if(typeof reqUpdateDownload==='function')reqUpdateDownload();
         }catch(e){ reqBuildingFinal=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
         finally{ req2Load(false); }
@@ -14450,9 +14450,9 @@ async function reqMatchObject(installFile, qmap){
         var use=T_(r[ci.nm]), fac=T_(r[ci.type]), st=T_(r[ci.status]);
         var pt=p5179?reqToWgs(p5179):[0,0]; var emd=(ciEmdO>=0?String(r[ciEmdO]||'').trim():'')||reqEmdName(p5179);
         var name='사물주소판['+String(r[ci.seq]||'').trim()+'] '+fa+'__'+use+'__'+fac+'__'+st+flag;
-        rows.push([rows.length+1,pt[0],pt[1],String(r[ci.seq]||'').trim(),serial,name,st,'미점검',fa,use,fac,'사물주소판',NUM_(r[ci.w]),NUM_(r[ci.h]),'없음','없음',emd,'점검전'+flag]);
+        rows.push([rows.length+1,pt[0],pt[1],String(r[ci.seq]||'').trim(),serial,name,st,'미점검',fa,use,fac,'사물주소판',NUM_(r[ci.w]),NUM_(r[ci.h]),'없음','없음',emd,'점검전'+flag]); rows[rows.length-1].__f=r.__f||'';
     }
-    reqObjectFinal=rows;
+    req2Prev.object={f:reqObjectFinal}; reqObjectFinal=rows;
     return {total:rows.length,q:qN,sec:secN,none:noneN,details:details};
 }
 // 두 파일 다 올라오면 매칭 실행
@@ -14467,8 +14467,8 @@ async function reqObjRun(){
         if(!reqMaps&&res.none>0)msg+=' · ⚠공간데이터 없어서 기초구간 보완 불가 → 좌표0(카이스검색)으로 리스트 포함';
         det.textContent=msg; kaisNotice('사물주소판',reqObjectFinal,'사물주소 조회 좌표',[['기초구간',res.sec],['좌표못찾음',res.none]]);
         if(typeof req2FailList==='function')req2FailList(det, res.details, '사물주소판 조회좌표 매칭 실패(폴백)');
-        var dmO=await req2DupAfter('object', reqObjInstallFile); if(dmO==='cancel'){ msg='중복 확인을 취소해서 사물주소판을 저장하지 않았습니다.'; det.textContent=msg; } else if(req2DupText('object')){ msg+=req2DupText('object').replace(/^, /,' · '); det.textContent=msg; }
-        if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', msg+(dmO==='cancel'?'':' — 매칭 완료'), dmO!=='cancel');
+        var dmO=await req2DupAfter('object', reqObjInstallFile); if(/^cancel/.test(dmO)){ msg=dmO==='cancel'?'중복 확인 취소 — 사물주소판 기존 저장내용을 지웠습니다. 다시 업로드하세요.':'중복 확인 취소 — 기존 저장내용 유지, 이번 파일은 저장하지 않았습니다.'; det.textContent=msg; } else if(req2DupText('object')){ msg+=req2DupText('object').replace(/^, /,' · '); det.textContent=msg; }
+        if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', msg+(/^cancel/.test(dmO)?'':' — 매칭 완료'), !/^cancel/.test(dmO));
         if(typeof reqUpdateDownload==='function')reqUpdateDownload();
     }catch(e){ reqObjectFinal=null; det.textContent='⚠ '+e.message; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery','⚠ 사물주소판 매칭 실패: '+e.message,false); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); try{ alert('사물주소판 매칭 실패\n\n'+e.message); }catch(x){} }
     finally{ req2Load(false); }
@@ -14661,7 +14661,7 @@ async function reqAllLoad(files){
         if(reqObjInstallFile&&reqObjQueryMap){ req2Load(true,'사물주소판 매칭...', 85); try{ await reqObjRun(); objRan=true; log.push('사물주소판'+(K.objInstall.length>1?(' ('+K.objInstall.length+'개 합침)'):'')+' ✓'); }catch(e){ log.push('사물주소판 오류: '+e.message); warnAll.push('⛔ 사물주소판: '+e.message); } } else if(K.objInstall.length){ log.push('사물주소판: 사물주소 조회 엑셀도 필요'); warnAll.push('⛔ 사물주소판: 「사물주소 조회」 엑셀이 없어 불러오지 않았습니다.\n   → 사물주소판 설치현황과 사물주소 조회 엑셀을 같이 선택하세요.'); }
         if(objRan&&reqObjectFinal&&reqObjectFinal.length&&!reqMaps){ var oz=reqObjectFinal.filter(function(r){return Number(r[1])===0&&Number(r[2])===0;}).length; if(oz)warnAll.push('⚠ 사물주소판: 공간데이터가 없어 조회 엑셀에 없는 '+oz.toLocaleString()+'건은 좌표 0(카이스검색)으로 들어갔습니다(리스트 누락 없음).\n   → 공간데이터를 올리고 다시 불러오면 기초구간으로 보완됩니다.'); }
         K.unknown.forEach(function(f){ log.push((f.name||'파일')+': 종류 판별 실패'); });
-        var dq=req2DupDefer||[]; req2DupDefer=null; if(dq.length){ var dm=await req2DupResolve(dq); if(dm!=='none'){ var dl=[]; dq.forEach(function(it){ var d=req2DupInfo[it.key]; if(d&&d.extra)dl.push(REQ2_DUP_LABEL[it.key]+' '+d.serials.length.toLocaleString()+'종(추가 '+d.extra.toLocaleString()+'건)'); }); log.push('⚠ 중복 일련번호: '+dl.join(', ')+' → '+(dm==='exclude'?'중복 제외하고 저장':dm==='keep'?'중복 포함해 저장':'취소 — 이번에 불러온 시설물 저장 안 함')); if(dm==='cancel')log=log.map(function(x){return /^사물주소 조회/.test(x)?x:x.replace(/ ✓$/,' (취소됨)');}); } }
+        var dq=req2DupDefer||[]; req2DupDefer=null; if(dq.length){ var dm=await req2DupResolve(dq); if(dm!=='none'){ var dl=[]; dq.forEach(function(it){ var d=req2DupInfo[it.key]; if(d&&d.extra)dl.push(REQ2_DUP_LABEL[it.key]+' '+d.serials.length.toLocaleString()+'종(추가 '+d.extra.toLocaleString()+'건)'); }); log.push('⚠ 중복 일련번호: '+dl.join(', ')+' → '+(dm==='exclude'?'중복 제외하고 저장':dm==='keep'?'중복 포함해 저장':dm==='cancel'?'취소 — 이번에 불러온 시설물 기존 저장내용 지움':'취소 — 기존 저장내용 유지, 이번 파일 저장 안 함')); if(/^cancel/.test(dm))log=log.map(function(x){return /^사물주소 조회/.test(x)?x:x.replace(/ ✓$/,' (취소됨)');}); } }
         if(det)det.textContent='';
         if(typeof reqUpdateDownload==='function')reqUpdateDownload();
         if(btn && log.some(function(x){return /✓/.test(x);}))btn.classList.add('is-loaded');
@@ -14774,7 +14774,7 @@ function req2FailList(det, details, title){ if(!det)return; var fid=(det.id||'')
 var req2Coord={road_gen:new Map(),road_planned:new Map(),road_side:new Map(),road_honor:new Map(),base:new Map(),guide:new Map()};
 var req2Rows={road_gen:[],road_planned:[],road_side:[],road_honor:[],base:[],guide:[]};
 var req2Dup={road_gen:0,road_planned:0,road_side:0,road_honor:0,base:0,guide:0}; // 쪼개진 파일 합칠 때 중복 관리번호 제외 건수
-var req2DupDefer=null, req2DupInfo={}; // 전체불러오기 중이면 중복확인을 모았다가 끝에 한 번에 / 종류별 중복 결과
+var req2DupDefer=null, req2DupInfo={}, req2Prev={}, req2PrevDup={}; // 전체불러오기 중이면 중복확인을 모았다가 끝에 한 번에 / 종류별 중복 결과
 var REQ2_DUP_DET={building:'reqBuildingDetail',object:'reqObjDetail',road_gen:'reqRoadDetail',road_planned:'reqRoadDetail',road_side:'reqRoadDetail',road_honor:'reqRoadDetail',base:'reqBaseDetail',guide:'reqGuideDetail'};
 var REQ2_DUP_LABEL={building:'건물번호판',object:'사물주소판',road_gen:'일반도로명판',road_planned:'예고용도로명판',road_side:'이면도로명판',road_honor:'명예도로명판',base:'기초번호판',guide:'주소정보안내판'};
 // 종류별 현재 행 배열
@@ -14782,25 +14782,29 @@ function req2DupGet(key){ if(key==='building')return reqBuildingFinal||[]; if(ke
 // 종류별 행 배열을 남길 인덱스로 교체(건물은 폴리곤 items도 같이), idx=null이면 비우기
 function req2DupSet(key, idx){ var pick=function(a){ return a?idx.map(function(i){return a[i];}):a; }; if(key==='building'){ if(!idx){ reqBuildingFinal=null; reqBuildingItems=null; return; } var it=reqBuildingItems; reqBuildingFinal=pick(reqBuildingFinal); reqBuildingItems=pick(it); return; } if(key==='object'){ reqObjectFinal=idx?pick(reqObjectFinal):null; return; } req2Rows[key]=idx?pick(req2Rows[key]||[]):[]; req2RebuildFinals(); }
 // 일련번호(r[4]) 중복 찾기 → [{serial,count(추가 중복 수)}]
-function req2DupFind(rows){ var m=new Map(), order=[]; (rows||[]).forEach(function(r){ var sv=String(r[4]||'').trim(); if(!sv||sv==='없음')return; if(!m.has(sv)){ m.set(sv,0); order.push(sv); } m.set(sv,m.get(sv)+1); }); return order.filter(function(sv){return m.get(sv)>1;}).map(function(sv){return {serial:sv,count:m.get(sv)-1};}); }
+function req2DupFind(rows){ var m=new Map(), fm=new Map(), order=[]; (rows||[]).forEach(function(r){ var sv=String(r[4]||'').trim(); if(!sv||sv==='없음')return; if(!m.has(sv)){ m.set(sv,0); fm.set(sv,[]); order.push(sv); } m.set(sv,m.get(sv)+1); var fn=r&&r.__f; if(fn&&fm.get(sv).indexOf(fn)<0)fm.get(sv).push(fn); }); return order.filter(function(sv){return m.get(sv)>1;}).map(function(sv){return {serial:sv,count:m.get(sv)-1,files:fm.get(sv)};}); }
 // 중복 제외 시 남길 인덱스(같은 일련번호는 첫 행만)
 function req2DupKeepIdx(rows){ var seen=new Set(), idx=[]; (rows||[]).forEach(function(r,i){ var sv=String(r[4]||'').trim(); if(sv&&sv!=='없음'){ if(seen.has(sv))return; seen.add(sv); } idx.push(i); }); return idx; }
 // 저장내용 문구용 ', 중복 N건 제외/포함'
-function req2DupText(key){ var d=req2DupInfo[key]; if(!d||!d.extra)return ''; return ', 중복 '+d.extra.toLocaleString()+'건 '+(d.mode==='exclude'?'제외':'포함'); }
+function req2DupText(key){ var d=req2DupInfo[key]; if(!d||!d.extra||d.mode==='cancel')return ''; return ', 중복 '+d.extra.toLocaleString()+'건 '+(d.mode==='exclude'?'제외':'포함'); }
 // 상세(인포) 아래 중복 일련번호 목록 표시/지우기 (①의 '중복 일련번호 목록'처럼)
 function req2DupShowList(key){ var det=document.getElementById(REQ2_DUP_DET[key]); if(!det||!det.parentNode)return; var olds=det.parentNode.querySelectorAll('.req2-duplist'); Array.prototype.forEach.call(olds,function(o){ if((o.getAttribute('data-for')||'')===key)o.remove(); }); var d=req2DupInfo[key]; if(!d||!d.serials.length)return; var w=document.createElement('details'); w.className='req2-duplist'; w.setAttribute('data-for',key); w.open=true; w.style.cssText='margin-top:6px;font-size:12px'; var sm=document.createElement('summary'); sm.style.cssText='cursor:pointer;color:#c62828;font-weight:600'; sm.textContent='⚠ '+REQ2_DUP_LABEL[key]+' 중복 일련번호 목록 ('+d.serials.length.toLocaleString()+'종, 추가 중복 '+d.extra.toLocaleString()+'건 — '+(d.mode==='exclude'?'제외하여 저장':d.mode==='cancel'?'취소: 저장 안 함':'포함해 저장')+') · 원본 자료를 확인하세요'; var pre=document.createElement('pre'); pre.style.cssText='max-height:200px;overflow:auto;white-space:pre-wrap;margin:4px 0'; pre.textContent=d.serials.slice(0,200).join('\n')+(d.serials.length>200?'\n… 처음 200개만 표시':''); w.appendChild(sm); w.appendChild(pre); if(det.nextSibling)det.parentNode.insertBefore(w,det.nextSibling); else det.parentNode.appendChild(w); }
 // 중복 확인창(①과 같은 창: 포함/제외/취소) → 종류별 적용. 취소면 이번에 불러온 종류 전부 저장 안 함(①과 동일)
-async function req2DupResolve(items){ var list=[]; items.forEach(function(it){ req2DupFind(req2DupGet(it.key)).forEach(function(d){ list.push({datasetType:it.key,label:REQ2_DUP_LABEL[it.key],serial:d.serial,duplicateCount:d.count,files:it.files}); }); }); if(!list.length){ items.forEach(function(it){ req2DupShowList(it.key); }); return 'none'; }
+async function req2DupResolve(items){ var list=[]; items.forEach(function(it){ req2DupFind(req2DupGet(it.key)).forEach(function(d){ list.push({datasetType:it.key,label:REQ2_DUP_LABEL[it.key],serial:d.serial,duplicateCount:d.count,files:(d.files&&d.files.length)?d.files:it.files}); }); }); if(!list.length){ items.forEach(function(it){ req2DupShowList(it.key); }); return 'none'; }
     req2Load(false); var mode;
     if(typeof window.m1ShowDupDialog==='function'){ try{ mode=await window.m1ShowDupDialog(list,[],{}); }catch(e){ mode=null; } }
     if(mode!=='keep'&&mode!=='exclude'&&mode!=='cancel'){ mode=confirm('중복 일련번호 '+list.length+'종이 있습니다.\n[확인] 중복 제외하고 저장 / [취소] 중복 포함하여 저장')?'exclude':'keep'; }
+    if(mode==='cancel'){ var clr=confirm('중복 확인을 취소하면 이번 불러오기에 포함된 시설물 종류의 기존 저장내용을 모두 지웁니다. 다른 시설물 종류의 데이터는 유지됩니다. 기존 내용을 지우고 다시 업로드하시겠습니까?'); if(!clr)mode='cancel_keep'; }
     items.forEach(function(it){ var ds=list.filter(function(d){return d.datasetType===it.key;}), extra=ds.reduce(function(a,d){return a+d.duplicateCount;},0);
         if(mode==='cancel'){ req2DupSet(it.key,null); req2Dup[it.key]=0; }
+        else if(mode==='cancel_keep'){ var pv=req2Prev[it.key]||{}; if(it.key==='building'){ reqBuildingFinal=pv.f||null; reqBuildingItems=pv.i||null; } else if(it.key==='object'){ reqObjectFinal=pv.f||null; } else { req2Rows[it.key]=pv.f||[]; req2RebuildFinals(); } var pd=req2PrevDup[it.key]||{}; req2Dup[it.key]=pd.dup||0; }
         else if(mode==='exclude'&&ds.length){ req2DupSet(it.key, req2DupKeepIdx(req2DupGet(it.key))); req2Dup[it.key]=extra; }
-        req2DupInfo[it.key]=ds.length?{mode:mode,serials:ds.map(function(d){return d.serial+(d.duplicateCount>1?' ('+(d.duplicateCount+1)+'회)':'');}),extra:extra}:null; req2DupShowList(it.key); });
+        req2DupInfo[it.key]=ds.length?{mode:(/^cancel/.test(mode)?'cancel':mode),serials:ds.map(function(d){return d.serial+(d.duplicateCount>1?' ('+(d.duplicateCount+1)+'회)':'');}),extra:extra}:null; req2DupShowList(it.key); if(mode==='cancel_keep'&&!(req2DupInfo[it.key]&&req2DupInfo[it.key].serials.length)){ var pd2=req2PrevDup[it.key]||{}; req2DupInfo[it.key]=pd2.info||null; } });
+    if(mode==='cancel')kmgWarnBox('중복 확인 취소','이번 불러오기에 포함된 시설물의 기존 저장내용을 지웠습니다. 설치현황 엑셀을 다시 선택해 업로드하세요.');
+    else if(mode==='cancel_keep')kmgWarnBox('중복 확인 취소','취소했습니다. 기존 저장내용은 유지되었으며 이번 파일은 저장하지 않았습니다.');
     return mode; }
 // 매칭 직후 호출: 중복 확인(전체불러오기 중이면 모아두기)
-async function req2DupAfter(key, files){ var names=(Array.isArray(files)?files:[files]).filter(Boolean).map(function(f){return f.name||'파일';}); req2DupInfo[key]=null; req2Dup[key]=0; if(req2DupDefer){ req2DupDefer.push({key:key,files:names}); return 'defer'; } return await req2DupResolve([{key:key,files:names}]); }
+async function req2DupAfter(key, files){ var names=(Array.isArray(files)?files:[files]).filter(Boolean).map(function(f){return f.name||'파일';}); req2PrevDup[key]={info:req2DupInfo[key],dup:req2Dup[key]}; req2DupInfo[key]=null; req2Dup[key]=0; if(req2DupDefer){ req2DupDefer.push({key:key,files:names}); return 'defer'; } return await req2DupResolve([{key:key,files:names}]); }
 var req2Hdr={}; // 헤더 자동인식 실패 시 사용자가 직접 지정한 열 { key: {ser: 열index} }
 // 헤더 직접 지정 팝업: 관리번호 등 필수열 자동인식 실패 시, 헤더 목록 보여주고 고르게 → onPick(열index)
 function req2HeaderFixPopup(key, label, headers, field, onPick){
@@ -14865,17 +14869,17 @@ async function req2InstallLoad(file, key){
             name='주소정보안내판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
         }
         var emd16=(ciEmd>=0?String(r[ciEmd]||'').trim():'')||reqEmdName(p5179);
-        rows.push([rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,color,NUM_(r[ciW]),NUM_(r[ciH]),'없음',dirOut,emd16,'점검전']);
+        rows.push([rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,color,NUM_(r[ciW]),NUM_(r[ciH]),'없음',dirOut,emd16,'점검전']); rows[rows.length-1].__f=r.__f||'';
         if(!p5179)details.push({serial:ser,addr:(front||'').replace(/__/g,' '),reason:'좌표없음(제외)',problem:'일괄변경 엑셀에 이 관리번호의 좌표 없음'});
     }
-    req2Rows[key]=rows; req2Dup[key]=dup; req2RebuildFinals(); var dm=await req2DupAfter(key, file); var fin=req2Rows[key]||[]; return {rows:fin.length, okXY:fin.filter(function(x){return Number(x[1])!==0||Number(x[2])!==0;}).length, details:details, dup:req2Dup[key]||0, cancel:dm==='cancel'};
+    req2Prev[key]={f:req2Rows[key]}; req2Rows[key]=rows; req2Dup[key]=dup; req2RebuildFinals(); var dm=await req2DupAfter(key, file); var fin=req2Rows[key]||[]; return {rows:fin.length, okXY:fin.filter(function(x){return Number(x[1])!==0||Number(x[2])!==0;}).length, details:details, dup:req2Dup[key]||0, cancel:/^cancel/.test(dm), cancelKeep:dm==='cancel_keep'};
 }
 // 두 단계 입력 연결: 일괄변경(좌표) / 설치현황(매칭)
 (function(){
     var detById={road_gen:'reqRoadDetail',road_planned:'reqRoadDetail',road_side:'reqRoadDetail',road_honor:'reqRoadDetail',base:'reqBaseDetail',guide:'reqGuideDetail'};
     var vlabel={road_gen:'일반도로명판',road_planned:'예고용도로명판',road_side:'이면도로명판',road_honor:'명예도로명판',base:'기초번호판',guide:'주소정보안내판'};
     function bindCoord(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!fs.length)return; var det=document.getElementById(detById[key]); if(det)det.textContent=vlabel[key]+' 일괄변경 읽는 중...'; req2Load(true, vlabel[key]+' 일괄변경 읽는 중...'); try{ var n=await req2CoordLoad(fs,key); var m=vlabel[key]+' 일괄변경 엑셀을 불러왔습니다'+(fs.length>1?(' '+fs.length+'개 합침'):'')+'(좌표 '+n.toLocaleString()+'건). 아래 「'+vlabel[key]+' 설치현황 불러오기 및 매칭」을 눌러 설치현황 엑셀을 선택하세요.'; if(det)det.textContent=m; req2PopupStatus(inputId, m, true); }catch(e){ if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); }finally{ req2Load(false); } }); }
-    function bindInstall(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!fs.length)return; var det=document.getElementById(detById[key]); if(!req2Coord[key]||!req2Coord[key].size){ var w='⚠ 먼저 '+vlabel[key]+' 일괄변경(좌표)을 불러오세요.'; if(det)det.textContent=w; req2PopupStatus(inputId, w, false); return; } if(det)det.textContent=vlabel[key]+' 설치현황 매칭 중'+(fs.length>1?(' ('+fs.length+'개 합침)'):'')+'...'; req2Load(true, vlabel[key]+' 매칭 중...'); try{ var res=await req2InstallLoad(fs,key); var m=res.cancel?(vlabel[key]+' 중복 확인을 취소해서 저장하지 않았습니다.'):(vlabel[key]+' '+res.rows.toLocaleString()+'건 — 정상(좌표매칭) '+res.okXY.toLocaleString()+'건 · 실패(좌표없음) '+(res.rows-res.okXY).toLocaleString()+'건'+req2DupText(key).replace(/^, /,' · ')+' — 매칭 완료'); if(det)det.textContent=m; if(typeof req2FailList==='function')req2FailList(det, res.details, vlabel[key]+' 좌표 미매칭'); req2PopupStatus(inputId, m, true); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e){ if(e&&e.reqHdr){ req2HeaderFixPopup(key, vlabel[key], e.reqHdr.headers, e.reqHdr.field, function(colIdx){ if(!req2Hdr[key])req2Hdr[key]={}; req2Hdr[key].ser=colIdx; (async function(){ if(det)det.textContent=vlabel[key]+' 재매칭 중...'; req2Load(true, vlabel[key]+' 재매칭 중...'); try{ var res3=await req2InstallLoad(fs,key); var m3=vlabel[key]+' '+res3.rows.toLocaleString()+'건 · 좌표매칭 '+res3.okXY.toLocaleString()+'건 — 매칭 완료'; if(det)det.textContent=m3; req2PopupStatus(inputId,m3,true); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e3){ if(det)det.textContent='⚠ '+e3.message; } finally{ req2Load(false); } })(); }); } else { if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }finally{ req2Load(false); } }); }
+    function bindInstall(inputId, key){ var inp=document.getElementById(inputId); if(!inp)return; inp.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(inp.files||[]); inp.value=''; if(!fs.length)return; var det=document.getElementById(detById[key]); if(!req2Coord[key]||!req2Coord[key].size){ var w='⚠ 먼저 '+vlabel[key]+' 일괄변경(좌표)을 불러오세요.'; if(det)det.textContent=w; req2PopupStatus(inputId, w, false); return; } if(det)det.textContent=vlabel[key]+' 설치현황 매칭 중'+(fs.length>1?(' ('+fs.length+'개 합침)'):'')+'...'; req2Load(true, vlabel[key]+' 매칭 중...'); try{ var res=await req2InstallLoad(fs,key); var m=res.cancel?(res.cancelKeep?(vlabel[key]+' 중복 확인 취소 — 기존 저장내용 유지, 이번 파일은 저장하지 않았습니다.'):(vlabel[key]+' 중복 확인 취소 — 기존 저장내용을 지웠습니다. 다시 업로드하세요.')):(vlabel[key]+' '+res.rows.toLocaleString()+'건 — 정상(좌표매칭) '+res.okXY.toLocaleString()+'건 · 실패(좌표없음) '+(res.rows-res.okXY).toLocaleString()+'건'+req2DupText(key).replace(/^, /,' · ')+' — 매칭 완료'); if(det)det.textContent=m; if(typeof req2FailList==='function')req2FailList(det, res.details, vlabel[key]+' 좌표 미매칭'); req2PopupStatus(inputId, m, true); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e){ if(e&&e.reqHdr){ req2HeaderFixPopup(key, vlabel[key], e.reqHdr.headers, e.reqHdr.field, function(colIdx){ if(!req2Hdr[key])req2Hdr[key]={}; req2Hdr[key].ser=colIdx; (async function(){ if(det)det.textContent=vlabel[key]+' 재매칭 중...'; req2Load(true, vlabel[key]+' 재매칭 중...'); try{ var res3=await req2InstallLoad(fs,key); var m3=vlabel[key]+' '+res3.rows.toLocaleString()+'건 · 좌표매칭 '+res3.okXY.toLocaleString()+'건 — 매칭 완료'; if(det)det.textContent=m3; req2PopupStatus(inputId,m3,true); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); }catch(e3){ if(det)det.textContent='⚠ '+e3.message; } finally{ req2Load(false); } })(); }); } else { if(det)det.textContent='⚠ '+e.message; req2PopupStatus(inputId, '⚠ '+e.message, false); } }finally{ req2Load(false); } }); }
     bindCoord('reqRoadGenChange','road_gen'); bindInstall('reqRoadGenInstall','road_gen');
     bindCoord('reqRoadPlannedChange','road_planned'); bindInstall('reqRoadPlannedInstall','road_planned');
     bindCoord('reqRoadSideChange','road_side'); bindInstall('reqRoadSideInstall','road_side');
