@@ -14275,7 +14275,7 @@ function req2SpatialResult(fileName, layers, fatal){ var ov=document.getElementB
             st.textContent='읽기 완료 ✓'; if(sb)sb.classList.add('is-loaded');
             det.textContent='지역코드 '+(reqMaps.sig||'?')+' · 주출입구 '+reqMaps.entN.toLocaleString()+'개 · 기초구간 '+reqMaps.intN.toLocaleString()+'개(도로 '+reqMaps.roadN.toLocaleString()+'개) · 읍면동 '+reqMaps.emdN+'개';
             var bsc=document.getElementById('reqBasicSecCsv'), rsc=document.getElementById('reqRoadSecCsv'), bss=document.getElementById('reqBasicSecStatus'); if(bsc)bsc.disabled=false; if(rsc)rsc.disabled=false; if(bss)bss.textContent='기초구간 '+reqMaps.intN.toLocaleString()+'개 · 도로 '+reqMaps.roadN.toLocaleString()+'개 준비됨';
-        }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; if(sb)sb.classList.add('is-failed'); fatalMsg=(e&&e.message)||String(e); }
+        }catch(e){ reqMaps=null; st.textContent='실패'; det.textContent='⚠ '+e.message; if(sb)sb.classList.add('is-failed'); fatalMsg=(e&&e.message)||String(e); if(/central directory|is this a zip|Corrupted zip|End of data/i.test(fatalMsg))fatalMsg='zip 압축 파일이 아니거나 손상된 파일입니다. ('+fatalMsg.split(':')[0]+')'; }
         finally{ req2SpatialLoading(false); req2SpatialResult(file.name, reqMaps?reqMaps.layers:[], fatalMsg); }
     });
 })();
