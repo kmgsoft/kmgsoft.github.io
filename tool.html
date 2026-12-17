@@ -14227,13 +14227,13 @@ function reqPolyLatLon(ring){ if(!ring||!ring.length)return '0'; var parts=[]; f
 // 5179 → [위도,경도]
 function reqToWgs(p){ var g=proj4('EPSG:5179','EPSG:4326',p); return [Number(g[1].toFixed(6)), Number(g[0].toFixed(6))]; }
 // VWorld 지오코딩 (JSONP). 도로명주소 → [위도,경도] 또는 null. 실패분에만 사용
-var REQ_VWORLD_KEY='865B1B88-AF2E-393E-B444-ECB2C1433E52';
+var REQ_GEOCODE_ON=false; // 주소검색(API) 사용 안 함 — 키 제거. 미매칭은 기초구간 추정/좌표0(카이스검색)으로 처리
 var REQ_GEOCODE_DAY=1000, reqGeoMem={d:'',n:0}, reqGeoBlocked=false; // 주소검색(API) 하루 한도(이 브라우저 기준) — 넘으면 호출 안 함
 // 오늘 사용량 1 증가 시도 → 한도 넘으면 false (localStorage 안 되면 메모리로)
 function reqGeoTake(){ var d=new Date(), k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(), o=reqGeoMem; try{ var t=JSON.parse(localStorage.getItem('kmgGeoBudget')||'null'); if(t&&t.d)o=t; }catch(e){} if(o.d!==k)o={d:k,n:0}; if(o.n>=REQ_GEOCODE_DAY){ reqGeoBlocked=true; return false; } o.n++; reqGeoMem=o; try{ localStorage.setItem('kmgGeoBudget',JSON.stringify(o)); }catch(e){} return true; }
 // 설치현황 시군구(행정구역) ↔ 공간데이터 시군구명 비교 → 절반 넘게 다르면 다른 지역
 function reqRegionCheck(vals){ var sg=String((reqMaps&&reqMaps.sigName)||'').replace(/\s/g,''); var n=0,bad=0,ex=''; if(!sg)return {ok:true,sg:'',n:0,bad:0,ex:''}; (vals||[]).forEach(function(v){ v=String(v==null?'':v).replace(/\s/g,''); if(!v)return; n++; if(v.indexOf(sg)<0&&sg.indexOf(v)<0){ bad++; if(!ex)ex=v; } }); return {ok:!(n&&bad/n>0.5),sg:sg,n:n,bad:bad,ex:ex}; }
-function reqGeocode(address){ return new Promise(function(resolve){ var addr=String(address||'').trim(); if(!addr){resolve(null);return;} if(!reqGeoTake()){resolve(null);return;} var cb='reqGc'+(Date.now())+Math.floor(Math.random()*100000); var done=false; var s=document.createElement('script'); var timer=setTimeout(function(){ if(done)return; done=true; try{delete window[cb];}catch(e){window[cb]=undefined;} if(s.parentNode)s.parentNode.removeChild(s); resolve(null); },8000); window[cb]=function(resp){ if(done)return; done=true; clearTimeout(timer); try{delete window[cb];}catch(e){window[cb]=undefined;} if(s.parentNode)s.parentNode.removeChild(s); try{ if(resp&&resp.response&&resp.response.status==='OK'&&resp.response.result&&resp.response.result.point){ var pt=resp.response.result.point; resolve([Number(parseFloat(pt.y).toFixed(6)),Number(parseFloat(pt.x).toFixed(6))]); return; } }catch(e){} resolve(null); }; s.onerror=function(){ if(done)return; done=true; clearTimeout(timer); try{delete window[cb];}catch(e){window[cb]=undefined;} if(s.parentNode)s.parentNode.removeChild(s); resolve(null); }; s.src='https://api.vworld.kr/req/address?service=address&request=getcoord&version=2.0&crs=EPSG:4326&type=ROAD&format=json&key='+REQ_VWORLD_KEY+'&callback='+cb+'&address='+encodeURIComponent(addr); document.head.appendChild(s); }); }
+function reqGeocode(address){ return Promise.resolve(null); } // API 제거: 항상 결과 없음(네트워크 호출 0)
 // JSZip 안에서 파일명이 name으로 끝나는 엔트리 찾기(대소문자 무시)
 function reqFindEntry(zip, name){ var lc=name.toLowerCase(), hit=null; zip.forEach(function(path,file){ if(!file.dir && path.toLowerCase().indexOf(lc)>=0 && path.toLowerCase().lastIndexOf(lc)===path.toLowerCase().length-lc.length) hit=file; }); return hit; }
 // 한 레이어(shp+dbf) 읽어 {rows, geoms} 반환
@@ -14361,14 +14361,14 @@ async function reqMatchBuilding(file, prog){
     var un=un0.filter(function(o){return !o.p5179;});
     // 2차: 지오코딩 (상한 이내 + 주출입구 매칭률 50% 이상일 때만, 실패분에만) → __위치오차
     var geoBlock=items.length>0 && entN/items.length<0.5;
-    if(!geoBlock && un.length<=REQ_GEOCODE_CAP){
+    if(REQ_GEOCODE_ON && !geoBlock && un.length<=REQ_GEOCODE_CAP){
         for(var u=0;u<un.length;u++){ var o=un[u];
             var addr=(o.dong?o.dong+' ':'')+o.road+' '+o.mn+(o.sn&&o.sn!=='0'?'-'+o.sn:'');
             if(o.road){ var ll=await reqGeocode(addr); if(ll){ try{ var pb=proj4('EPSG:4326','EPSG:5179',[ll[1],ll[0]]); o.p5179=pb; o.wgs=ll; o.flag=REQ_FLAG_KAIS; o.src='geo'; geoN++; }catch(e){} } }
             if(prog&&u%10===0) prog('지오코딩 '+(u+1)+'/'+un.length+'건');
             await new Promise(function(res){setTimeout(res,120);});
         }
-    } else { geoSkip=un.length; }
+    } else if(REQ_GEOCODE_ON){ geoSkip=un.length; }
     // 3차: 남은 미매칭 → 기초구간 추정 → __위치불명확카이스검색추천 (그대로, 많이 틀어짐)
     for(var v=0;v<un.length;v++){ var o2=un[v]; if(o2.p5179)continue;
         var e=reqEstimateSection(o2.road,o2.mn); if(e){o2.p5179=e;secN++;} else {noneN++;} o2.flag=REQ_FLAG_KAIS; o2.src='sec';
@@ -14448,7 +14448,7 @@ async function reqMatchObject(installFile, qmap){
     for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var serial=String(r[ci.serial]||'').trim(); if(!serial)continue;
         var p5179=null, flag='';
         var q=qmap&&qmap.get(String(r[ci.sno]||'').trim());
-        if(q){p5179=q;qN++;} else { var e=reqEstimateSection(r[ci.road],r[ci.mn]); var adrO=(T_(r[ci.road])||'')+' '+Z_(r[ci.mn])+(Z_(r[ci.sn])!=='0'?'-'+Z_(r[ci.sn]):''); if(e){p5179=e;secN++;details.push({serial:serial,addr:adrO.trim(),reason:'기초구간 추정',problem:'조회 엑셀에 사물주소일련번호 없음(폐지 등, 카이스검색 필요)'});}else{ var gw=null; if(!geoBlockO && geoTry<REQ_GEOCODE_CAP && String(r[ci.road]||'').trim()){ geoTry++; var gaddr=((ciSigO>=0?String(r[ciSigO]||'').trim():'')||((reqMaps&&reqMaps.sigName)||''))+' '+adrO.trim(); gw=await reqGeocode(gaddr.trim()); await new Promise(function(rs){setTimeout(rs,120);}); } if(gw){ try{ p5179=proj4('EPSG:4326','EPSG:5179',[gw[1],gw[0]]); }catch(x){ p5179=null; } geoN++; details.push({serial:serial,addr:adrO.trim(),reason:'지오코딩(카이스검색)',problem:'조회 엑셀에 없음'+(reqMaps?'·기초구간 실패':'(공간데이터 없음)')+' → 주소 지오코딩으로 대략 위치'}); } else { noneN++;details.push({serial:serial,addr:adrO.trim(),reason:'좌표못찾음',problem:'조회 엑셀·기초구간·지오코딩 모두 실패'}); } } flag=REQ_FLAG_KAIS; }
+        if(q){p5179=q;qN++;} else { var e=reqEstimateSection(r[ci.road],r[ci.mn]); var adrO=(T_(r[ci.road])||'')+' '+Z_(r[ci.mn])+(Z_(r[ci.sn])!=='0'?'-'+Z_(r[ci.sn]):''); if(e){p5179=e;secN++;details.push({serial:serial,addr:adrO.trim(),reason:'기초구간 추정',problem:'조회 엑셀에 사물주소일련번호 없음(폐지 등, 카이스검색 필요)'});}else{ var gw=null; if(REQ_GEOCODE_ON && !geoBlockO && geoTry<REQ_GEOCODE_CAP && String(r[ci.road]||'').trim()){ geoTry++; var gaddr=((ciSigO>=0?String(r[ciSigO]||'').trim():'')||((reqMaps&&reqMaps.sigName)||''))+' '+adrO.trim(); gw=await reqGeocode(gaddr.trim()); await new Promise(function(rs){setTimeout(rs,120);}); } if(gw){ try{ p5179=proj4('EPSG:4326','EPSG:5179',[gw[1],gw[0]]); }catch(x){ p5179=null; } geoN++; details.push({serial:serial,addr:adrO.trim(),reason:'지오코딩(카이스검색)',problem:'조회 엑셀에 없음'+(reqMaps?'·기초구간 실패':'(공간데이터 없음)')+' → 주소 지오코딩으로 대략 위치'}); } else { noneN++;details.push({serial:serial,addr:adrO.trim(),reason:'좌표못찾음',problem:'조회 엑셀·기초구간·지오코딩 모두 실패'}); } } flag=REQ_FLAG_KAIS; }
         var road=T_(r[ci.road]); var front=road==='없음'?'없음':road+' '+Z_(r[ci.mn])+'-'+Z_(r[ci.sn]); var fa=front.replace(/-0/g,'');
         var use=T_(r[ci.nm]), fac=T_(r[ci.type]), st=T_(r[ci.status]);
         var pt=p5179?reqToWgs(p5179):[0,0]; var emd=(ciEmdO>=0?String(r[ciEmdO]||'').trim():'')||reqEmdName(p5179);
@@ -14468,7 +14468,7 @@ async function reqObjRun(){
         var msg='사물주소판 '+res.total.toLocaleString()+'건 · 조회좌표 '+res.q+'건 · 기초구간 '+res.sec+'건(카이스검색추천)';
         if(res.geo)msg+=' · 지오코딩 '+res.geo+'건(카이스검색추천)';
         if(res.none)msg+=' · 좌표못찾음 '+res.none+'건(0,0)';
-        if(!reqMaps&&(res.geo+res.none)>0)msg+=' · ⚠공간데이터 없어서 기초구간 보완 대신 지오코딩만 시도';
+        if(!reqMaps&&(res.geo+res.none)>0)msg+=' · ⚠공간데이터 없어서 기초구간 보완 불가 → 좌표0(카이스검색)으로 리스트 포함';
         if(res.geoBlock)msg+=' · ⛔조회 엑셀 매칭률 50% 미만(지역·파일 확인) → 주소검색(API) 막음';
         if(res.geoDay)msg+=' · ⛔오늘 주소검색(API) 한도 '+REQ_GEOCODE_DAY+'건 도달';
         det.textContent=msg; kaisNotice('사물주소판',reqObjectFinal,'사물주소 조회 좌표',[['기초구간',res.sec],['지오코딩',res.geo],['좌표못찾음',res.none]]);
@@ -14907,7 +14907,7 @@ async function m1FillMissing(rows, kind){
     var isBld=(kind==='건물번호판'), un=[];
     for(var i=0;i<rows.length;i++){ var r=rows[i]; if(r&&Number(r[1])===0 && Number(r[2])===0) un.push(r); }
     if(!un.length)return 0;
-    var maps=await m1EnsureMaps(), sigName=(maps&&maps.sigName)||'', changed=0, allowGeo=isBld && un.length<=REQ_GEOCODE_CAP && rows.length>0 && un.length/rows.length<=0.5;
+    var maps=await m1EnsureMaps(), sigName=(maps&&maps.sigName)||'', changed=0, allowGeo=REQ_GEOCODE_ON && isBld && un.length<=REQ_GEOCODE_CAP && rows.length>0 && un.length/rows.length<=0.5;
     for(var u=0;u<un.length;u++){ var row=un[u], pa=m1ParseAddr(row[8]), wgs=null, p5179=null, flag='';
         if(isBld && pa && maps){ var bc=reqBuildCentroid(pa.road,pa.main,pa.sub,maps); if(bc){ p5179=bc.c; wgs=reqToWgs(bc.c); flag=REQ_FLAG_OFFSET; } }
         if(isBld && !wgs && pa && maps){ var gc=reqGroupCentroid(pa.road,pa.main,maps); if(gc){ p5179=gc.c; wgs=reqToWgs(gc.c); flag=REQ_FLAG_OFFSET; } }
