@@ -14411,6 +14411,7 @@ async function reqMatchBuilding(file, prog){
         var name=nameAddr+'__'+use+'__'+st+it.flag;
         rows.push(Object.assign([rows.length+1,pt[0],pt[1],it.seq,it.serial,name,st,'미점검',roadAddr,use,T_(it.buse),'건물번호판',NUM_(it.w),NUM_(it.h),'없음','없음',emd,'점검전'+it.flag],{__f:it.f||''}));
     }
+    if(!rows.length) throw new Error('설치현황에 데이터 행이 없습니다(0건). 기존 저장내용은 그대로 둡니다.');
     req2Prev.building={f:reqBuildingFinal,i:reqBuildingItems}; reqBuildingFinal=rows; reqBuildingItems=items;
     return {total:items.length,ent:entN,bld:bldN,bg:bgN,sec:secN,none:noneN,details:details};
 }
@@ -14441,7 +14442,7 @@ function reqShowBuildingResult(res){
             reqShowBuildingResult(res);
             var dmB=await req2DupAfter('building', files); if(dmB==='cancel'){ st.textContent='중복 확인 취소'; det.textContent='중복 확인 취소 — 건물번호판 기존 저장내용을 지웠습니다. 다시 업로드하세요.'; } else if(dmB==='cancel_keep'){ det.textContent='중복 확인 취소 — 기존 저장내용 유지, 이번 파일은 저장하지 않았습니다.'; } else if(req2DupText('building')){ det.textContent+=req2DupText('building').replace(/^, /,' · '); }
             if(typeof reqUpdateDownload==='function')reqUpdateDownload();
-        }catch(e){ reqBuildingFinal=null; st.textContent='실패'; det.textContent='⚠ '+e.message; }
+        }catch(e){ st.textContent='실패'; det.textContent='⚠ '+e.message; if(typeof reqUpdateDownload==='function')reqUpdateDownload(); } // 실패해도 기존 저장내용은 유지
         finally{ req2Load(false); }
     });
 })();
@@ -14476,6 +14477,7 @@ async function reqMatchObject(installFile, qmap){
         var name='사물주소판['+String(r[ci.seq]||'').trim()+'] '+fa+'__'+use+'__'+fac+'__'+st+flag;
         rows.push([rows.length+1,pt[0],pt[1],String(r[ci.seq]||'').trim(),serial,name,st,'미점검',fa,use,fac,'사물주소판',NUM_(r[ci.w]),NUM_(r[ci.h]),'없음','없음',emd,'점검전'+flag]); rows[rows.length-1].__f=r.__f||'';
     }
+    if(!rows.length) throw new Error('설치현황에 데이터 행이 없습니다(0건). 기존 저장내용은 그대로 둡니다.');
     req2Prev.object={f:reqObjectFinal}; reqObjectFinal=rows;
     return {total:rows.length,q:qN,sec:secN,none:noneN,details:details};
 }
@@ -14494,7 +14496,7 @@ async function reqObjRun(){
         var dmO=await req2DupAfter('object', reqObjInstallFile); if(/^cancel/.test(dmO)){ msg=dmO==='cancel'?'중복 확인 취소 — 사물주소판 기존 저장내용을 지웠습니다. 다시 업로드하세요.':'중복 확인 취소 — 기존 저장내용 유지, 이번 파일은 저장하지 않았습니다.'; det.textContent=msg; } else if(req2DupText('object')){ msg+=req2DupText('object').replace(/^, /,' · '); det.textContent=msg; }
         if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', msg+(/^cancel/.test(dmO)?'':' — 매칭 완료'), !/^cancel/.test(dmO));
         if(typeof reqUpdateDownload==='function')reqUpdateDownload();
-    }catch(e){ reqObjectFinal=null; det.textContent='⚠ '+e.message; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery','⚠ 사물주소판 매칭 실패: '+e.message,false); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); try{ alert('사물주소판 매칭 실패\n\n'+e.message); }catch(x){} }
+    }catch(e){ det.textContent='⚠ '+e.message; /* 실패해도 기존 저장내용은 유지 */ if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery','⚠ 사물주소판 매칭 실패: '+e.message,false); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); try{ alert('사물주소판 매칭 실패\n\n'+e.message); }catch(x){} }
     finally{ req2Load(false); }
 }
 (function(){
@@ -14898,6 +14900,7 @@ async function req2InstallLoad(file, key){
         rows.push([rows.length+1,pt[0],pt[1],seq,ser,name+kfl,st,'미점검',front,use,fac,color,NUM_(r[ciW]),NUM_(r[ciH]),'없음',dirOut,emd16,'점검전'+kfl]); rows[rows.length-1].__f=r.__f||'';
         if(!p5179)details.push({serial:ser,addr:(front||'').replace(/__/g,' '),reason:'좌표없음(제외)',problem:'일괄변경 엑셀에 이 관리번호의 좌표 없음'});
     }
+    if(!rows.length) throw new Error('설치현황에 데이터 행이 없습니다(0건). 기존 저장내용은 그대로 둡니다.');
     req2Prev[key]={f:req2Rows[key]}; req2Rows[key]=rows; req2Dup[key]=dup; req2RebuildFinals(); var dm=await req2DupAfter(key, file); var fin=req2Rows[key]||[]; if(!/^cancel/.test(dm)){ var z0=fin.filter(function(x){return !(Number(x[1])||Number(x[2]));}).length; if(z0)kaisNotice(REQ2_DUP_LABEL[key]||key, fin, '일괄변경 좌표', [['좌표없음(좌표0)',z0]]); } return {rows:fin.length, okXY:fin.filter(function(x){return Number(x[1])!==0||Number(x[2])!==0;}).length, details:details, dup:req2Dup[key]||0, cancel:/^cancel/.test(dm), cancelKeep:dm==='cancel_keep'};
 }
 // 두 단계 입력 연결: 일괄변경(좌표) / 설치현황(매칭)
