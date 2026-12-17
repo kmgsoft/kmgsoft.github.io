@@ -8420,6 +8420,7 @@ button{ margin-top:1px; margin-bottom:1px; }
 
                 var mergedRows = [];
                 var seenSerials = new Set();
+                var excludedDuplicateRows = 0; // 중복 제외로 뺀 행(오류 건수에서 빼기)
                 fileBatches.forEach(function(fileBatch) {
                     fileBatch.rows.forEach(function(row) {
                         var serialKey = normalizeBuildingSerial(row[4]);
@@ -8428,6 +8429,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                         }
                         if (bulkDuplicateResolutionMode === 'exclude' &&
                             seenSerials.has(serialKey)) {
+                            excludedDuplicateRows++;
                             return;
                         }
                         seenSerials.add(serialKey);
@@ -8445,7 +8447,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                         total.emptySerialCount += fileBatch.statistics.emptySerialCount;
                         return total;
                     },
-                    { sourceRowCount: 0, emptySerialCount: 0 }
+                    { sourceRowCount: -excludedDuplicateRows, emptySerialCount: 0 }
                 ));
                 facilityLoadReports[datasetType] = {
                     files: fileBatches.map(function(fileBatch) {
@@ -11055,6 +11057,8 @@ button{ margin-top:1px; margin-bottom:1px; }
             if (files.length === 0) {
                 return;
             }
+            // 파일을 고르면 방법 창을 닫아 여러 파일이 바로 이어서 처리되게
+            if (typeof closeBaseNumberplateMethodDialog === 'function') { try { closeBaseNumberplateMethodDialog(); } catch (e) {} }
             var matchMode = baseNumberplateExcelMatchMode;
             baseNumberplateExcelMatchMode = 'spatial';
             await importBulkFacilityFiles(files, {
@@ -11135,6 +11139,8 @@ button{ margin-top:1px; margin-bottom:1px; }
             if (files.length === 0) {
                 return;
             }
+            // 파일을 고르면 방법 창을 닫아 여러 파일이 바로 이어서 처리되게
+            if (typeof closeAddressGuideMethodDialog === 'function') { try { closeAddressGuideMethodDialog(); } catch (e) {} }
             var matchMode = addressGuideExcelMatchMode;
             addressGuideExcelMatchMode = 'spatial';
             await importBulkFacilityFiles(files, {
@@ -11161,7 +11167,11 @@ button{ margin-top:1px; margin-bottom:1px; }
                     false,
                     'objectAddress'
                 );
-                alert(missingSpatialMessage);
+                if (typeof kmgWarnBox === 'function') {
+                    kmgWarnBox('⛔ 공간데이터를 먼저 불러오세요', '사물주소판은 공간데이터로 좌표를 매칭합니다.\n위쪽 「공간데이터 불러오기」로 공간데이터를 올린 뒤 다시 눌러주세요.', missingSpatialMessage);
+                } else {
+                    alert(missingSpatialMessage);
+                }
                 return;
             }
             objectAddressExcelInput.value = '';
@@ -11308,6 +11318,8 @@ button{ margin-top:1px; margin-bottom:1px; }
             if (files.length === 0) {
                 return;
             }
+            // 파일을 고르면 방법 창을 닫아 여러 파일이 바로 이어서 처리되게
+            if (typeof closeRoadNameplateMethodDialog === 'function') { try { closeRoadNameplateMethodDialog(); } catch (e) {} }
             var matchMode = roadNameplateExcelMatchMode;
             roadNameplateExcelMatchMode = 'spatial';
             var datasetType = matchMode.indexOf('planned-') === 0
