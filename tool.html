@@ -993,7 +993,7 @@ button{ margin-top:1px; margin-bottom:1px; }
             <strong id="downloadScopeMultipleFilesNotice">읍면동별 다운로드 시 브라우저 창 상단의 '여러 파일 다운로드 허용'을 눌러주세요.</strong>
             <small>2번은 읍·면별로 나누고, ‘동’으로 끝나는 지역은 동전체 파일 하나로 묶습니다. 3번은 읍면동 이름별로 나눕니다.</small>
         </div>
-        <span id="buildingNumberDownloadMode" aria-label="좌표 오류 자료 다운로드 방식">
+        <span id="buildingNumberDownloadMode" aria-label="좌표 오류 자료 다운로드 방식" style="display:none">
             <label><input type="radio" name="buildingNumberDownloadMode" value="matched-only" checked>좌표 정상 행만</label>
             <label id="buildingNumberIncludeZeroLabel"><input type="radio" name="buildingNumberDownloadMode" value="include-zero">미매칭/좌표 오류 포함 (좌표 0)</label>
         </span>
@@ -1135,7 +1135,7 @@ button{ margin-top:1px; margin-bottom:1px; }
     <fieldset id="req2CommonControls"><legend>다운로드 설정 <span class="kmg-legend-note">· 전체로 다운로드해도 앱에서 읍면동 등 조건별로 나눠 쓸 수 있습니다</span></legend>
     <div>읍면동 기준: <label><input type="radio" name="req2DongBasis" value="법정동" checked> 법정동</label> &nbsp; <label><input type="radio" name="req2DongBasis" value="행정동"> 행정동</label> <span style="font-size:12px;color:#888;">(신청 데이터는 법정동 읍면동 경계만 제공)</span></div>
     <div>다운로드 범위: <label><input type="radio" name="req2Scope" value="all" checked> 전체</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_merge"> 읍면동(동지역 전체)</label> &nbsp; <label><input type="radio" name="req2Scope" value="emd_detail"> 읍면동(동지역 상세)</label> <strong style="flex-basis:100%;color:#c62828;font-weight:700;">읍면동별 다운로드 시 브라우저 창 상단의 '여러 파일 다운로드 허용'을 눌러주세요.</strong> <small style="flex-basis:100%;">2번은 읍·면별로 나누고 '동'으로 끝나는 지역은 동전체 파일 하나로 묶습니다. 3번은 읍면동 이름별로 나눕니다.</small></div>
-    <div id="req2CoordFilterRow" style="opacity:.5;">좌표: <label><input type="radio" name="req2CoordFilter" value="valid" checked disabled> 좌표 정상 행만</label> &nbsp; <label><input type="radio" name="req2CoordFilter" value="all" disabled> 미매칭/좌표 오류 포함 (좌표 0)</label></div></fieldset>
+    <div id="req2CoordFilterRow" style="opacity:.5;display:none">좌표: <label><input type="radio" name="req2CoordFilter" value="valid" checked disabled> 좌표 정상 행만</label> &nbsp; <label><input type="radio" name="req2CoordFilter" value="all" disabled> 미매칭/좌표 오류 포함 (좌표 0)</label></div></fieldset>
     <hr class="kmg-sep">
     <div id="reqSpatialControls"><button id="reqSpatialBtn" type="button">공간데이터 불러오기</button> <span style="color:#555;">신청 공간데이터 전체 압축 통파일(zip)</span> <span id="reqSpatialStatus">파일을 선택하면 읽습니다.</span></div>
     <input type="file" id="reqSpatialZip" accept=".zip" hidden>
@@ -5900,8 +5900,8 @@ button{ margin-top:1px; margin-bottom:1px; }
             var selectedMode = document.querySelector(
                 'input[name="buildingNumberDownloadMode"]:checked'
             );
-            return selectedMode && selectedMode.value === 'include-zero'
-                ? rows
+            return true || selectedMode
+                ? rows // 좌표0 행도 항상 포함(카이스 표시) — 정상/미매칭 선택 없앰
                 : rows.filter(function(row) {
                     return row.spatialMatched || (typeof REQ_FLAG_KAIS !== 'undefined' && String(row[5] || '').indexOf(REQ_FLAG_KAIS) >= 0); // 좌표0이라도 카이스검색 표시 행은 누락 금지
                 });
@@ -7416,9 +7416,7 @@ button{ margin-top:1px; margin-bottom:1px; }
             );
             var includeUnmatched = selectedMode && selectedMode.value === 'include-zero';
             var lines = [
-                includeUnmatched
-                    ? '좌표 오류 포함 모드: 미매칭 행은 좌표 0으로 합본에 포함됩니다.'
-                    : '좌표 정상 행만 합본에 포함됩니다. 미매칭 행은 제외됩니다.'
+                '좌표 0 행도 모두 합본에 포함됩니다(__위치불명확카이스검색추천 표시 → 앱에서 카이스로 매칭).'
             ];
             var hasProblems = false;
             facilities.forEach(function(facility) {
@@ -8479,6 +8477,15 @@ button{ margin-top:1px; margin-bottom:1px; }
                 updateObjectAddressDownloadControls();
             }
             datasetTypes.forEach(updateInstallationLoadIndicator);
+            // 좌표0 행 경고(카이스 표시로 리스트 포함) — 건물·사물은 통파일 보완(m1FillMissing)이 따로 알려줌
+            try {
+                datasetTypes.forEach(function(t) {
+                    if ((t === 'buildingNumber' || t === 'objectAddress') && typeof m1SpatialFile !== 'undefined' && m1SpatialFile) return;
+                    var rws = getRowsForType(t) || [];
+                    var z = rws.filter(function(x) { return !(Number(x[1]) || Number(x[2])); }).length;
+                    if (z && typeof kaisNotice === 'function') kaisNotice(getBulkFacilityDatasetLabel(t), rws, '공간데이터·일괄변경 좌표', [['좌표없음(좌표0)', z]]);
+                });
+            } catch (e) {}
             if (aggregateFacilityLoadButton) {
                 aggregateFacilityLoadButton.classList.add('is-loaded');
             }
@@ -9438,6 +9445,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                         '점검전'
                     ];
                     outputRow.spatialMatched = Boolean(spatialPoint);
+                    if (!spatialPoint) { outputRow[5] += (typeof REQ_FLAG_KAIS !== 'undefined' ? REQ_FLAG_KAIS : '__위치불명확카이스검색추천'); outputRow[17] += (typeof REQ_FLAG_KAIS !== 'undefined' ? REQ_FLAG_KAIS : '__위치불명확카이스검색추천'); } // 좌표0도 리스트 포함 → 앱에서 카이스 매칭
                     outputRow.originalIndex = outputRow[0];
                     allOutputRows.push(outputRow);
                     entriesProcessed++;
@@ -9691,7 +9699,7 @@ button{ margin-top:1px; margin-bottom:1px; }
             var selectedMode = document.querySelector(
                 'input[name="buildingNumberDownloadMode"]:checked'
             );
-            var unmatchedRowsIncluded = selectedMode && selectedMode.value === 'include-zero';
+            var unmatchedRowsIncluded = false; // 항상 전부 포함이라 파일명 꼬리표 안 붙임
             var unmatchedSuffix = '_미매칭및좌표오류포함';
             if (unmatchedRowsIncluded && !fileName.endsWith(unmatchedSuffix)) {
                 fileName += unmatchedSuffix;
@@ -10810,6 +10818,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                         buildingMatch ? buildingMatch.coordinates : '0'
                     ];
                     outputRow.spatialMatched = Boolean(excelRow.spatialPoint);
+                    if (!excelRow.spatialPoint) { outputRow[5] += (typeof REQ_FLAG_KAIS !== 'undefined' ? REQ_FLAG_KAIS : '__위치불명확카이스검색추천'); outputRow[17] += (typeof REQ_FLAG_KAIS !== 'undefined' ? REQ_FLAG_KAIS : '__위치불명확카이스검색추천'); } // 좌표0도 리스트 포함 → 앱에서 카이스 매칭
                     outputRow.originalIndex = outputRow[0];
                     allOutputRows.push(outputRow);
                     entriesProcessed++;
@@ -14505,7 +14514,7 @@ function req2Save(blob, fname){ var url=URL.createObjectURL(blob), a=document.cr
 // 라디오 설정값
 function req2Setting(name){ var el=document.querySelector('input[name="'+name+'"]:checked'); return el?el.value:''; }
 // 좌표 필터: 정상 행만 or 전체
-function req2Filter(rows){ if(req2Setting('req2CoordFilter')==='all')return rows.slice(); return rows.filter(function(r){ if(String(r[5]||'').indexOf(REQ_FLAG_KAIS)>=0)return true; /* 좌표0이라도 카이스검색 플래그 행은 누락 금지 */ return Number(r[1])!==0||Number(r[2])!==0; }); }
+function req2Filter(rows){ return rows.slice(); /* 좌표0 행도 항상 포함(카이스 표시) — 정상/미매칭 선택 없앰 */ if(req2Setting('req2CoordFilter')==='all')return rows.slice(); return rows.filter(function(r){ if(String(r[5]||'').indexOf(REQ_FLAG_KAIS)>=0)return true; /* 좌표0이라도 카이스검색 플래그 행은 누락 금지 */ return Number(r[1])!==0||Number(r[2])!==0; }); }
 // 다운로드 범위별 그룹 [{suffix, rows}]
 function req2Scopes(rows){ var sc=req2Setting('req2Scope'); if(sc==='all'||!sc)return [{prefix:'전체', rows:rows}]; var merge=sc==='emd_merge', g={}, order=[]; rows.forEach(function(r){ var e=String(r[16]||'').trim()||'읍면동없음'; if(merge&&/동$/.test(e))e='동전체'; if(!g[e]){g[e]=[];order.push(e);} g[e].push(r); }); return order.map(function(k){ return {prefix:k, rows:g[k]}; }); }
 // 행 배열 → 앱 18컬럼 CSV 다운로드 (좌표필터·범위 반영, 인덱스 재부여)
@@ -14591,7 +14600,7 @@ function req2OpenAggPopup(){
         else { btn.textContent=f[0]+' — 정상 '+norm.toLocaleString()+'건, 오류 '+err.toLocaleString()+'건'; sel[f[0]]=false; if(err>0){ btn.classList.add('is-coordinate-warning'); } btn.addEventListener('click', function(){ if(sel[f[0]]){ sel[f[0]]=false; btn.classList.remove('is-selected'); } else { sel[f[0]]=true; btn.classList.add('is-selected'); } updStatus(); }); }
         grid.appendChild(btn); });
     b.appendChild(status); updStatus();
-    var info=document.createElement('p'); info.style.cssText='font-size:12.5px;color:#888;margin:8px 0;white-space:pre-line'; info.textContent='좌표 정상 행만 합본에 포함됩니다(단, __위치불명확카이스검색추천 표시된 좌표 0 행은 누락 없이 포함). 그 외 미매칭 행은 제외됩니다.\n중복·누락 일련번호로 매칭 단계에서 제외된 원본 행은 합본에 포함되지 않습니다.'; b.appendChild(info);
+    var info=document.createElement('p'); info.style.cssText='font-size:12.5px;color:#888;margin:8px 0;white-space:pre-line'; info.textContent='좌표 0 행도 모두 합본에 포함됩니다(__위치불명확카이스검색추천 표시 → 앱에서 카이스로 매칭).\n중복·누락 일련번호로 매칭 단계에서 제외된 원본 행은 합본에 포함되지 않습니다.'; b.appendChild(info);
     var nameWrap=document.createElement('div'); nameWrap.style.cssText='margin:10px 0'; nameWrap.innerHTML='합본 파일명: <input type="text" id="reqAggName" placeholder="주소정보시설물_합본" style="padding:2px 6px">'; b.appendChild(nameWrap);
     function gather(){ var rows=[]; facs.forEach(function(f){ if(sel[f[0]]){ var r=f[1](); if(r)rows=rows.concat(r); } }); return rows; }
     var btnRow=document.createElement('div'); btnRow.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:6px';
@@ -14864,7 +14873,7 @@ async function req2InstallLoad(file, key){
     if(ciSer<0){ var _he=new Error('주소정보시설관리번호 열을 찾지 못했습니다.'); _he.reqHdr={key:key,headers:H,field:'주소정보시설관리번호'}; throw _he; }
     var coord=req2Coord[key]||new Map(), rows=[], okXY=0, details=[], seen=new Set(), dup=0;
     for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var ser=String(r[ciSer]||'').trim(); if(!ser)continue;
-        var c=coord.get(ser), pt=[0,0], p5179=null; if(c){ p5179=c; pt=reqToWgs(c); okXY++; }
+        var c=coord.get(ser), pt=[0,0], p5179=null; if(c){ p5179=c; pt=reqToWgs(c); okXY++; } var kfl=c?'':REQ_FLAG_KAIS;
         var st=T_(r[ciSt]), seq=String(r[ciSeq]||'').trim(), name, front, use, fac, color, dirOut='없음';
         if(type==='road'){
             var fr=ix(['앞면한글도로명']),fsm=ix(['앞면시작기초번호본번']),fss=ix(['앞면시작기초번호부번']),fem=ix(['앞면종료기초번호본번']),fes=ix(['앞면종료기초번호부번']),dir=ix(['도로명판방향코드명','도로명판방향코드']),u=ix(['주소정보시설사용대상코드명','주소정보시설사용대상코드','사용대상']),fc=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']);
@@ -14886,10 +14895,10 @@ async function req2InstallLoad(file, key){
             name='주소정보안내판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st;
         }
         var emd16=(ciEmd>=0?String(r[ciEmd]||'').trim():'')||reqEmdName(p5179);
-        rows.push([rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,color,NUM_(r[ciW]),NUM_(r[ciH]),'없음',dirOut,emd16,'점검전']); rows[rows.length-1].__f=r.__f||'';
+        rows.push([rows.length+1,pt[0],pt[1],seq,ser,name+kfl,st,'미점검',front,use,fac,color,NUM_(r[ciW]),NUM_(r[ciH]),'없음',dirOut,emd16,'점검전'+kfl]); rows[rows.length-1].__f=r.__f||'';
         if(!p5179)details.push({serial:ser,addr:(front||'').replace(/__/g,' '),reason:'좌표없음(제외)',problem:'일괄변경 엑셀에 이 관리번호의 좌표 없음'});
     }
-    req2Prev[key]={f:req2Rows[key]}; req2Rows[key]=rows; req2Dup[key]=dup; req2RebuildFinals(); var dm=await req2DupAfter(key, file); var fin=req2Rows[key]||[]; return {rows:fin.length, okXY:fin.filter(function(x){return Number(x[1])!==0||Number(x[2])!==0;}).length, details:details, dup:req2Dup[key]||0, cancel:/^cancel/.test(dm), cancelKeep:dm==='cancel_keep'};
+    req2Prev[key]={f:req2Rows[key]}; req2Rows[key]=rows; req2Dup[key]=dup; req2RebuildFinals(); var dm=await req2DupAfter(key, file); var fin=req2Rows[key]||[]; if(!/^cancel/.test(dm)){ var z0=fin.filter(function(x){return !(Number(x[1])||Number(x[2]));}).length; if(z0)kaisNotice(REQ2_DUP_LABEL[key]||key, fin, '일괄변경 좌표', [['좌표없음(좌표0)',z0]]); } return {rows:fin.length, okXY:fin.filter(function(x){return Number(x[1])!==0||Number(x[2])!==0;}).length, details:details, dup:req2Dup[key]||0, cancel:/^cancel/.test(dm), cancelKeep:dm==='cancel_keep'};
 }
 // 두 단계 입력 연결: 일괄변경(좌표) / 설치현황(매칭)
 (function(){
@@ -14910,7 +14919,7 @@ async function reqHonorCoordMap(files){ files=Array.isArray(files)?files:[files]
 // 명예 공간데이터 DBF(arraybuffer) → Map(AIF_MGNO → [GRS80_X, GRS80_Y] 5179)
 function reqHonorDbfCoordMap(buf){ var rows=reqParseDbf(buf), m=new Map(); for(var i=0;i<rows.length;i++){ var o=rows[i]; var ser=String(o.AIF_MGNO||o.RDFC_MGNO||'').replace(/\u0000/g,'').trim(); var x=parseFloat(String(o.GRS80_XCRD||o.XCRD_VL||'').replace(/\u0000/g,'')), y=parseFloat(String(o.GRS80_YCRD||o.YCRD_VL||'').replace(/\u0000/g,'')); if(ser&&isFinite(x)&&isFinite(y)&&x&&y)m.set(ser,[x,y]); } return m; }
 // 명예 설치현황 여러파일 + 좌표맵 → 18컬럼 행 (명예 양식: 한글도로명+명예방향코드). {rows, okXY}
-async function reqHonorRows(installFiles, coordMap){ var aoa=await reqReadAoaMerged(installFiles,'한글도로명'); var hr=reqFindHeaderRow(aoa,'한글도로명'); if(hr<1)hr=reqFindHeaderRow(aoa,'주소정보시설관리번호'); if(hr<1)throw new Error('명예 설치현황 엑셀이 아닙니다.'); var H=reqCombineHeader(aoa,hr), ix=function(cs){return req2Col(H,cs);}; var ciSer=ix(['주소정보시설관리번호']), ciSeq=ix(['No']), ciSt=ix(['설치상태코드명','설치상태코드','설치상태']), ciW=ix(['주소정보시설가로값','가로값','가로']), ciH=ix(['주소정보시설세로값','세로값','세로']); var h2=ix(['한글도로명']), hdir=ix(['명예도로명판방향코드명','명예도로명판방향코드','도로명판방향코드명','도로명판방향코드']), hu=ix(['주소정보시설사용대상코드명','주소정보시설사용대상코드','사용대상']), hf=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']), hemd=ix(['법정동명','법정읍면동명','읍면동명','법정동코드','법정읍면동','읍면동','행정동명','행정동코드']); if(ciSer<0)throw new Error('주소정보시설관리번호 열을 찾지 못했습니다.'); var rows=[], okXY=0; for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var ser=String(r[ciSer]||'').trim(); if(!ser)continue; var c=coordMap&&coordMap.get(ser), pt=[0,0], p5179=null; if(c){p5179=c;pt=reqToWgs(c);okXY++;} var st=T_(r[ciSt]), seq=String(r[ciSeq]||'').trim(), front=T_(r[h2]), use=T_(r[hu]), fac=T_(r[hf]), dir=T_(r[hdir]); var name='명예도로명판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st; var row=[rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,'명예도로명판',NUM_(r[ciW]),NUM_(r[ciH]),'없음',dir,T_(r[hemd]),'점검전']; if(c)row.spatialMatched=true; rows.push(row); } return {rows:rows, okXY:okXY}; }
+async function reqHonorRows(installFiles, coordMap){ var aoa=await reqReadAoaMerged(installFiles,'한글도로명'); var hr=reqFindHeaderRow(aoa,'한글도로명'); if(hr<1)hr=reqFindHeaderRow(aoa,'주소정보시설관리번호'); if(hr<1)throw new Error('명예 설치현황 엑셀이 아닙니다.'); var H=reqCombineHeader(aoa,hr), ix=function(cs){return req2Col(H,cs);}; var ciSer=ix(['주소정보시설관리번호']), ciSeq=ix(['No']), ciSt=ix(['설치상태코드명','설치상태코드','설치상태']), ciW=ix(['주소정보시설가로값','가로값','가로']), ciH=ix(['주소정보시설세로값','세로값','세로']); var h2=ix(['한글도로명']), hdir=ix(['명예도로명판방향코드명','명예도로명판방향코드','도로명판방향코드명','도로명판방향코드']), hu=ix(['주소정보시설사용대상코드명','주소정보시설사용대상코드','사용대상']), hf=ix(['도로시설물구분코드명','도로시설물구분코드','도로시설물']), hemd=ix(['법정동명','법정읍면동명','읍면동명','법정동코드','법정읍면동','읍면동','행정동명','행정동코드']); if(ciSer<0)throw new Error('주소정보시설관리번호 열을 찾지 못했습니다.'); var rows=[], okXY=0; for(var i=hr+1;i<aoa.length;i++){ var r=aoa[i]||[]; var ser=String(r[ciSer]||'').trim(); if(!ser)continue; var c=coordMap&&coordMap.get(ser), pt=[0,0], p5179=null; if(c){p5179=c;pt=reqToWgs(c);okXY++;} var st=T_(r[ciSt]), seq=String(r[ciSeq]||'').trim(), front=T_(r[h2]), use=T_(r[hu]), fac=T_(r[hf]), dir=T_(r[hdir]); var fl=c?'':REQ_FLAG_KAIS; var name='명예도로명판['+seq+'] '+front+'__'+use+'__'+fac+'__'+st+fl; var row=[rows.length+1,pt[0],pt[1],seq,ser,name,st,'미점검',front,use,fac,'명예도로명판',NUM_(r[ciW]),NUM_(r[ciH]),'없음',dir,T_(r[hemd]),'점검전'+fl]; if(c)row.spatialMatched=true; rows.push(row); } return {rows:rows, okXY:okXY}; }
 // ===== ①번(감독관) 건물·사물 미매칭 좌표 보완 — ②번 엔진 재사용, 통파일에서 맵 구성 =====
 var m1SpatialFile=null, m1Maps=null; // ①번이 불러온 공간데이터 통파일 / 거기서 만든 기초구간·읍면동 맵
 // 통파일에서 기초구간·도로구간·읍면동 맵 1회 구성(캐시)
@@ -14930,7 +14939,7 @@ async function m1FillMissing(rows, kind){
         if(!wgs && pa && maps){ var e=reqEstimateSection(pa.road,pa.main,maps); if(e){ p5179=e; wgs=reqToWgs(e); } flag=REQ_FLAG_KAIS; }
         if(!wgs) flag=REQ_FLAG_KAIS;
         if(wgs){ row[1]=wgs[0]; row[2]=wgs[1]; row.spatialMatched=true; if(!String(row[16]||'').trim()){ var emd=reqEmdName(p5179,maps); if(emd)row[16]=emd; } }
-        if(flag){ if(String(row[5]).indexOf(flag)<0)row[5]=String(row[5])+flag; if(String(row[17]).indexOf(flag)<0)row[17]=String(row[17])+flag; }
+        if(flag){ row[5]=String(row[5]).split(REQ_FLAG_KAIS).join(''); row[17]=String(row[17]).split(REQ_FLAG_KAIS).join(''); if(String(row[5]).indexOf(flag)<0)row[5]=String(row[5])+flag; if(String(row[17]).indexOf(flag)<0)row[17]=String(row[17])+flag; }
         changed++;
     }
     return changed;
