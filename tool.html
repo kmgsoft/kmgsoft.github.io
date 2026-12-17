@@ -14422,7 +14422,6 @@ async function reqLoadObjQuery(file){
 }
 // 사물주소판 설치현황 + 조회맵 → 최종 18컬럼
 async function reqMatchObject(installFile, qmap){
-    if(!reqMaps) throw new Error('먼저 1단계에서 신청 공간데이터(zip)를 올리세요.');
     var aoa=await reqReadAoaMerged(installFile,'사물주소일련번호'), hr=reqFindHeaderRow(aoa,'사물주소일련번호');
     if(hr<1) throw new Error('사물주소판 설치현황 엑셀이 아닙니다(사물주소일련번호 열 없음).');
     var H=reqCombineHeader(aoa,hr), ix=function(n){return H.indexOf(n);};
@@ -14452,11 +14451,12 @@ async function reqObjRun(){
         var res=await reqMatchObject(reqObjInstallFile, reqObjQueryMap);
         var msg='사물주소판 '+res.total.toLocaleString()+'건 · 조회좌표 '+res.q+'건 · 기초구간 '+res.sec+'건(카이스검색추천)';
         if(res.none)msg+=' · 좌표못찾음 '+res.none+'건(0,0)';
+        if(!reqMaps&&(res.sec+res.none)>0)msg+=' · ⚠공간데이터를 안 불러와서 조회 실패분 기초구간 보완 안 됨';
         det.textContent=msg; kaisNotice('사물주소판',reqObjectFinal,'사물주소 조회 좌표',[['기초구간',res.sec],['좌표못찾음',res.none]]);
         if(typeof req2FailList==='function')req2FailList(det, res.details, '사물주소판 조회좌표 매칭 실패(폴백)');
         if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', msg+' — 매칭 완료', true);
         if(typeof reqUpdateDownload==='function')reqUpdateDownload();
-    }catch(e){ reqObjectFinal=null; det.textContent='⚠ '+e.message; }
+    }catch(e){ reqObjectFinal=null; det.textContent='⚠ '+e.message; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery','⚠ 사물주소판 매칭 실패: '+e.message,false); if(typeof reqUpdateDownload==='function')reqUpdateDownload(); try{ alert('사물주소판 매칭 실패\n\n'+e.message); }catch(x){} }
     finally{ req2Load(false); }
 }
 (function(){
