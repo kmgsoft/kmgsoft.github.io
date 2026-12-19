@@ -10833,7 +10833,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                         '건물번호판',
                         numberOrZero(excelRow.width),
                         numberOrZero(excelRow.height),
-                        '없음',
+                        (function(v){ var k = (typeof reqEntranceKey === 'function') ? reqEntranceKey(v) : null; return k ? k.replace('|', '-') : textOrNone(v); })(excelRow.entranceManagementNo), // 건물번호판: 출입구번호(시군구코드-번호), ②와 통일
                         '없음',
                         textOrNone(excelRow.dong),
                         '점검전',
