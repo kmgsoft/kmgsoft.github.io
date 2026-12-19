@@ -1289,6 +1289,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                 <li><strong>공간데이터가 없을 때</strong><br>일괄변경 파일을 업로드한 뒤 설치현황을 불러오면 좌표 매칭이 가능합니다.<br>단, <strong>건물번호판·사물주소판</strong>은 일괄변경 파일에 좌표가 없어 매칭할 수 없으므로 <strong>공간데이터가 반드시 필요</strong>합니다.</li>
                 <li><strong>엑셀 다운로드와 엑셀 불러오기의 용도</strong><br>사용자에 맞게 개별 편집한 뒤 CSV로 변환하여 사용하기 위한 기능입니다.</li>
                 <li><strong>기타 시설물도 활용 가능</strong><br>다운로드 예제파일 양식만 맞추면 주소정보시설물 외의 기타 시설물도 사용자 재량으로 앱에서 활용할 수 있습니다.<br>(<strong>인덱스·경위도좌표·순번·일련번호·name·설치상태·조사여부(미점검)</strong>는 필수 항목이며, 필요 없는 항목은 <strong>"없음"</strong>으로 기재)</li>
+                <li><strong>건물번호판의 '도로명판뒷면(건판은출입구번호)' 칸은 건드리지 마세요</strong><br>건물번호판은 이 칸에 <strong>출입구번호(시군구코드-출입구관리번호, 예: 52720-12345)</strong>가 들어갑니다. 앱이 승인용 공간데이터에서 <strong>건물·건물군 폴리곤</strong>을 찾는 데 쓰므로 지우거나 바꾸면 건물·건물군이 안 나옵니다.</li>
                 <li><strong>웹에서 바로 사용 가능</strong><br>시설물관리 홈페이지에서 작업하므로, 자료를 받은 PC에서 곧바로 테스트해볼 수 있습니다.</li>
             </ol>
             <h3 class="guide-subhead">⚠️ 주의사항</h3>
@@ -3819,11 +3820,11 @@ button{ margin-top:1px; margin-bottom:1px; }
         var BUILDING_NUMBER_HEADERS = [
             '인덱스', '위도', '경도', '순번', '일련번호', 'name', '설치상태', '조사여부',
             '도로명주소', '사용대상(건판은형식)', '설치시설물', '포인트색(시설물구분)',
-            '가로', '세로', '도로명판뒷면', '도로명판방향', '읍면동', '점검내용'
+            '가로', '세로', '도로명판뒷면(건판은출입구번호)', '도로명판방향', '읍면동', '점검내용'
         ];
         var SHOW_INSTALLATION_PREVIEW_TABLE = false;
         var EXAMPLE_FACILITY_ROWS = [
-            ['1', '35.847362', '127.333559', '1', 'FBN00005272000026369', '가람10길 2__일반용(4각형)__정상', '정상', '미점검', '가람10길 2-0', '일반용(4각형)', '단독주택', '건물번호판', '260', '200', '없음', '없음', '부귀면', '점검전'],
+            ['1', '35.847362', '127.333559', '1', 'FBN00005272000026369', '가람10길 2__일반용(4각형)__정상', '정상', '미점검', '가람10길 2-0', '일반용(4각형)', '단독주택', '건물번호판', '260', '200', '52720-12345', '없음', '부귀면', '점검전'],
             ['2', '35.796039', '127.426639', '2', 'FAI00005272000001258', '[2] 진용로 60-1 → 60-8__보행자용__벽면부착__정상', '정상', '미점검', '진용로 60-1 → 60-8', '보행자용', '벽면부착', '도로명판', '600', '160', '없음', '한 방향용', '진안읍', '점검전'],
             ['3', '35.748283', '127.428408', '3', 'FAI00005272000003086', '[3] 가림길 55 ↑ 1__차량용__한전주__정상', '정상', '미점검', '가림길 55 ↑ 1', '차량용', '한전주', '도로명판', '840', '350', '가림길 55 ↑ 343', '앞쪽 방향용', '진안읍', '점검전'],
             ['4', '35.751395', '127.426682', '10', 'FAI00005272000003757', '기초번호판[10] 가림길 10__차량용__도로표지판__정상', '정상', '미점검', '가림길 10-0', '차량용', '도로표지판', '기초번호판', '300', '300', '없음', '없음', '진안읍', '점검전'],
@@ -12346,6 +12347,7 @@ button{ margin-top:1px; margin-bottom:1px; }
                 var workbook = new ExcelJS.Workbook();
                 var worksheet = workbook.addWorksheet('전체시설물');
                 worksheet.addRow(BUILDING_NUMBER_HEADERS);
+                try { var _bk = BUILDING_NUMBER_HEADERS.indexOf('도로명판뒷면(건판은출입구번호)'); if (_bk >= 0) worksheet.getRow(1).getCell(_bk + 1).note = '건물번호판은 이 칸에 출입구번호(시군구코드-출입구관리번호)가 들어갑니다.\n앱에서 건물·건물군 폴리곤을 찾는 데 필요하니 건드리지 마세요.\n(도로명판은 뒷면 내용)'; } catch (noteErr) {}
                 EXAMPLE_FACILITY_ROWS.forEach(function(row) {
                     worksheet.addRow(row);
                 });
@@ -14545,7 +14547,7 @@ async function reqObjRun(){
     if(qi)qi.addEventListener('change', async function(){ var fs=Array.prototype.slice.call(qi.files||[]); qi.value=''; if(!fs.length)return; try{ reqObjQueryMap=await reqLoadObjQuery(fs); if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery', '사물주소 조회 엑셀을 불러왔습니다'+(fs.length>1?(' '+fs.length+'개 합침'):'')+'(좌표 '+reqObjQueryMap.size.toLocaleString()+'건).', true); reqObjRun(); }catch(e){ reqObjQueryMap=null; var d=document.getElementById('reqObjDetail'); if(d)d.textContent='⚠ '+e.message; if(typeof req2PopupStatus==='function')req2PopupStatus('reqObjQuery','⚠ '+e.message,false); } });
 })();
 // ===== 통합 CSV 다운로드 (건물번호판 + 사물주소판, 앱 18컬럼 형식) =====
-var REQ_CSV_HEADERS=['인덱스','위도','경도','순번','일련번호','name','설치상태','조사여부','도로명주소','사용대상(건판은형식)','설치시설물','포인트색(시설물구분)','가로','세로','도로명판뒷면','도로명판방향','읍면동','점검내용'];
+var REQ_CSV_HEADERS=['인덱스','위도','경도','순번','일련번호','name','설치상태','조사여부','도로명주소','사용대상(건판은형식)','설치시설물','포인트색(시설물구분)','가로','세로','도로명판뒷면(건판은출입구번호)','도로명판방향','읍면동','점검내용'];
 // CSV 셀 이스케이프 (Mode①과 동일 규칙)
 function reqCsvCell(v){ var t=v==null?'':String(v); return /[",\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }
 var req2RoadFinal=null, req2BaseFinal=null, req2GuideFinal=null; // 도로명·기초·안내 최종행(작업158에서 채움)
