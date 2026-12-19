@@ -14424,7 +14424,7 @@ async function reqMatchBuilding(file, prog){
     for(var i=hr+1;i<aoa.length;i++){
         var r=aoa[i]||[], serial=String(r[ci.serial]||'').trim(); if(!serial)continue;
         var o={f:r.__f||'',seq:String(r[ci.seq]||'').trim(),serial:serial,status:String(r[ci.status]||'').trim(),road:String(r[ci.road]||'').trim(),mn:String(r[ci.mn]||'').trim(),sn:String(r[ci.sn]||'').trim(),use:String(r[ci.use]||'').trim(),buse:String(r[ci.buse]||'').trim(),w:String(r[ci.w]||'').trim(),h:String(r[ci.h]||'').trim(),dong:String(r[ci.dong]||'').trim(),p5179:null,flag:''};
-        var key=reqEntranceKey(r[ci.ent]); if(key){ var p=reqMaps.entrc.get(key); if(p){o.p5179=p;entN++; var mt=reqMaps.entrcMeta&&reqMaps.entrcMeta.get(key); if(mt){o.bul=mt.bul;o.eqb=mt.eqb;} } }
+        var key=reqEntranceKey(r[ci.ent]); if(key){ o.ent=key; var p=reqMaps.entrc.get(key); if(p){o.p5179=p;entN++; var mt=reqMaps.entrcMeta&&reqMaps.entrcMeta.get(key); if(mt){o.bul=mt.bul;o.eqb=mt.eqb;} } }
         items.push(o);
     }
     // 미매칭 분리
@@ -14451,7 +14451,7 @@ async function reqMatchBuilding(file, prog){
         var pt=it.wgs?it.wgs:(it.p5179?reqToWgs(it.p5179):[0,0]);
         var emd=reqEmdPick(it.dong, it.p5179);
         var name=nameAddr+'__'+use+'__'+st+it.flag;
-        rows.push(Object.assign([rows.length+1,pt[0],pt[1],it.seq,it.serial,name,st,'미점검',roadAddr,use,T_(it.buse),'건물번호판',NUM_(it.w),NUM_(it.h),'없음','없음',emd,'점검전'+it.flag],{__f:it.f||''}));
+        rows.push(Object.assign([rows.length+1,pt[0],pt[1],it.seq,it.serial,name,st,'미점검',roadAddr,use,T_(it.buse),'건물번호판',NUM_(it.w),NUM_(it.h),(it.ent?String(it.ent).replace('|','-'):'없음'),'없음',emd,'점검전'+it.flag],{__f:it.f||''}));
     }
     if(!rows.length) throw new Error('설치현황에 데이터 행이 없습니다(0건). 기존 저장내용은 그대로 둡니다.');
     req2Prev.building={f:reqBuildingFinal,i:reqBuildingItems}; reqBuildingFinal=rows; reqBuildingItems=items;
