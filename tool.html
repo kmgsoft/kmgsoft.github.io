@@ -14302,8 +14302,9 @@ function reqEstimateSection(road, main, maps, sub){ maps=maps||reqMaps; if(!maps
     mans.forEach(function(m){ var segs=maps.man2intr.get(m); if(!segs)return; for(var s=0;s<segs.length;s++){ var g=segs[s], sides=[[g.odd,g.oddS||0,1],[g.eve,g.eveS||0,0]]; for(var k=0;k<2;k++){ var mn=sides[k][0], sl=sides[k][1]; if(!Number.isFinite(mn))continue; var d=(mn===t?Math.abs(sl-u):100000+Math.abs(mn-t)*1000+sl)+(sides[k][2]===par?0:0.5); if(d<bd){bd=d;best=g.c;} } } }); return best; }
 // 도로명+건물본번+부번 → 건물 폴리곤 가운데 5179좌표 (신청 통파일 TL_SPBD_BULD). 실패 null
 function reqBuildCentroid(road, mn, sn, maps){ maps=maps||reqMaps; if(!maps||!maps.buld||!maps.buld.size)return null; var mans=maps.road2man.get(String(road||'').trim()); if(!mans)return null; var m=parseInt(mn,10), s=parseInt(sn||'0',10); if(!Number.isFinite(m))return null; var found=null; mans.forEach(function(rd){ if(found)return; var k=rd+'|'+m+'|'+s; if(maps.buld.has(k))found=maps.buld.get(k); }); return found; }
-// 도로명+본번 → 건물군 폴리곤 가운데 (건물 정확매칭 실패 시 백업). 실패 null. ret {c,bul:'',eqb}
-function reqGroupCentroid(road, mn, maps){ maps=maps||reqMaps; if(!maps||!maps.buldMain||!maps.eqbPoly)return null; var mans=maps.road2man.get(String(road||'').trim()); if(!mans)return null; var m=parseInt(mn,10); if(!Number.isFinite(m))return null; var eqb=null; mans.forEach(function(rd){ if(eqb)return; var e=maps.buldMain.get(rd+'|'+m); if(e)eqb=e; }); if(!eqb)return null; var ring=maps.eqbPoly.get(eqb); var c=ring?reqCentroid(ring):null; if(!c)return null; return {c:c,bul:'',eqb:eqb}; }
+// 도로명+본번+부번 → 건물군 폴리곤 가운데 (건물 정확매칭 실패 시 백업). 실패 null. ret {c,bul:'',eqb}
+// 본번·부번이 다 같은 건물군이면 그대로 씀. 부번이 다르면(예: 477-18인데 477 건물군) 그 번호 기초구간에서 80m 안일 때만 씀 — 가지번호 길은 같은 본번이라도 수백 m 떨어질 수 있음
+function reqGroupCentroid(road, mn, maps, sn){ maps=maps||reqMaps; if(!maps||!maps.buldMain||!maps.eqbPoly)return null; var mans=maps.road2man.get(String(road||'').trim()); if(!mans)return null; var m=parseInt(mn,10); if(!Number.isFinite(m))return null; var eqb=null; var u=parseInt(sn||'0',10)||0, same=false; mans.forEach(function(rd){ if(same)return; var x=maps.buldSub&&maps.buldSub.get(rd+'|'+m+'|'+u); if(x){eqb=x;same=true;return;} if(eqb)return; var e=maps.buldMain.get(rd+'|'+m); if(e)eqb=e; }); if(!eqb)return null; var ring=maps.eqbPoly.get(eqb); var c=ring?reqCentroid(ring):null; if(!c)return null; if(!same){ var es=reqEstimateSection(road,mn,maps,sn); if(es?(Math.hypot(es[0]-c[0],es[1]-c[1])>80):u>0)return null; } return {c:c,bul:'',eqb:eqb}; }
 // 5179 외곽링 → "[{lat:..;lon:..};...]" (앱 폴리곤 그리기용). 없으면 '0'
 function reqPolyLatLon(ring){ if(!ring||!ring.length)return '0'; var parts=[]; for(var i=0;i<ring.length;i++){ var p=ring[i]; if(!p||p.length<2)continue; try{ var ll=proj4('EPSG:5179','EPSG:4326',[p[0],p[1]]); parts.push('{lat:'+ll[1]+';lon:'+ll[0]+'}'); }catch(e){} } return parts.length?('['+parts.join(';')+']'):'0'; }
 // 5179 → [위도,경도]
@@ -14331,8 +14332,8 @@ async function reqBuildMaps(file, prog){
     var road2man=new Map(), man2intr=new Map();
     if(manL){ for(var m=0;m<manL.rows.length;m++){ var mr=manL.rows[m]; if(!mr.RN||!mr.RDS_MAN_NO)continue; if(!road2man.has(mr.RN))road2man.set(mr.RN,new Set()); road2man.get(mr.RN).add(mr.RDS_MAN_NO); } }
     if(intL){ for(var k=0;k<intL.rows.length;k++){ var ir=intL.rows[k], ig=intL.geoms[k]; if(!ig)continue; var c=reqCentroid(ig); if(!c)continue; if(!man2intr.has(ir.RDS_MAN_NO))man2intr.set(ir.RDS_MAN_NO,[]); man2intr.get(ir.RDS_MAN_NO).push({odd:parseInt(ir.ODD_BSI_MN,10),eve:parseInt(ir.EVE_BSI_MN,10),oddS:parseInt(ir.ODD_BSI_SL,10)||0,eveS:parseInt(ir.EVE_BSI_SL,10)||0,c:c}); } }
-    var buld=new Map(), buldPoly=new Map(), buldMain=new Map(); P('건물(TL_SPBD_BULD) 읽는 중...',60); var bldL=await reqReadLayer(zip,'TL_SPBD_BULD');
-    if(bldL){ for(var b=0;b<bldL.rows.length;b++){ var brow=bldL.rows[b], bgeo=bldL.geoms[b]; if(!bgeo)continue; var bc=reqCentroid(bgeo); if(!bc)continue; var bul=String(brow.BUL_MAN_NO||'').trim(), eqb=String(brow.EQB_MAN_SN||'').trim(); var bmain=parseInt(brow.BULD_MNNM,10); var bk=brow.RDS_MAN_NO+'|'+bmain+'|'+parseInt(brow.BULD_SLNO||'0',10); if(!buld.has(bk))buld.set(bk,{c:bc,bul:bul,eqb:eqb}); if(bul&&!buldPoly.has(bul))buldPoly.set(bul,bgeo); if(eqb&&Number.isFinite(bmain)){ var mk=brow.RDS_MAN_NO+'|'+bmain; if(!buldMain.has(mk))buldMain.set(mk,eqb); } } }
+    var buld=new Map(), buldPoly=new Map(), buldMain=new Map(), buldSub=new Map(); P('건물(TL_SPBD_BULD) 읽는 중...',60); var bldL=await reqReadLayer(zip,'TL_SPBD_BULD');
+    if(bldL){ for(var b=0;b<bldL.rows.length;b++){ var brow=bldL.rows[b], bgeo=bldL.geoms[b]; if(!bgeo)continue; var bc=reqCentroid(bgeo); if(!bc)continue; var bul=String(brow.BUL_MAN_NO||'').trim(), eqb=String(brow.EQB_MAN_SN||'').trim(); var bmain=parseInt(brow.BULD_MNNM,10); var bk=brow.RDS_MAN_NO+'|'+bmain+'|'+parseInt(brow.BULD_SLNO||'0',10); if(!buld.has(bk))buld.set(bk,{c:bc,bul:bul,eqb:eqb}); if(bul&&!buldPoly.has(bul))buldPoly.set(bul,bgeo); if(eqb&&Number.isFinite(bmain)){ var mk=brow.RDS_MAN_NO+'|'+bmain; if(!buldMain.has(mk))buldMain.set(mk,eqb); var mks=mk+'|'+(parseInt(brow.BULD_SLNO||'0',10)||0); if(!buldSub.has(mks))buldSub.set(mks,eqb); } } }
     var eqbPoly=new Map(); P('건물군(TL_SPBD_EQB) 읽는 중...',75); var eqbL=await reqReadLayer(zip,'TL_SPBD_EQB');
     if(eqbL){ for(var q2=0;q2<eqbL.rows.length;q2++){ var qr=eqbL.rows[q2], qg=eqbL.geoms[q2]; if(!qg)continue; var es2=String(qr.EQB_MAN_SN||'').trim(); if(es2&&!eqbPoly.has(es2))eqbPoly.set(es2,qg); } }
     P('읍면동(TL_SCCO_EMD) 읽는 중...',88); var emd=[]; var es=reqFindEntry(zip,'TL_SCCO_EMD.shp'), ed=reqFindEntry(zip,'TL_SCCO_EMD.dbf');
@@ -14341,7 +14342,7 @@ async function reqBuildMaps(file, prog){
     P('정리 중...',97);
     var L=function(label,code,n,ok,why){ return {label:label,code:code,n:n,success:ok,reason:why}; };
     var layers=[L('주출입구','TL_SPBD_ENTRC',entL.rows.length,true,''), L('기초구간','TL_SPRD_INTRVL',intL?intL.rows.length:0,!!intL,'파일 없음 — 기초구간 추정·기초구간 다운로드 불가'), L('도로구간','TL_SPRD_MANAGE',manL?manL.rows.length:0,!!manL,'파일 없음 — 기초구간 추정(도로명→구간) 불가'), L('건물','TL_SPBD_BULD',bldL?bldL.rows.length:0,!!bldL,'파일 없음 — 건물번호판 건물 폴리곤 보완 불가'), L('건물군','TL_SPBD_EQB',eqbL?eqbL.rows.length:0,!!eqbL,'파일 없음 — 건물번호판 건물군 보완 불가'), L('읍면동','TL_SCCO_EMD',emd.length,!!(es&&ed),'파일 없음 — 좌표로 읍면동 채우기 불가(설치현황 읍면동만 사용)'), L('시군구','TL_SCCO_SIG',sigName?1:0,!!sigName,'파일 없음 — 설치현황 지역(시군구) 확인 불가')];
-    return { layers:layers, entrc:entrc, entrcMeta:entrcMeta, road2man:road2man, man2intr:man2intr, buld:buld, buldPoly:buldPoly, buldMain:buldMain, eqbPoly:eqbPoly, emd:emd, sig:sig, sigName:sigName, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0), emdN:emd.length, buldN:buld.size };
+    return { layers:layers, entrc:entrc, entrcMeta:entrcMeta, road2man:road2man, man2intr:man2intr, buld:buld, buldPoly:buldPoly, buldMain:buldMain, buldSub:buldSub, eqbPoly:eqbPoly, emd:emd, sig:sig, sigName:sigName, entN:entrc.size, roadN:road2man.size, intN:(intL?intL.rows.length:0), emdN:emd.length, buldN:buld.size };
 }
 // 공용 로딩 오버레이 토글(①처럼 전체화면 로딩)
 function req2Load(on,msg,pct){ var o=document.getElementById('req2Loading'); if(!o)return; if(msg){ var m=o.querySelector('.req2-loading-msg'); if(m)m.textContent=msg+(typeof pct==='number'?(' '+Math.round(pct)+'%'):''); } var bar=o.querySelector('.req2-loading-bar'); if(bar){ if(typeof pct==='number'){ bar.classList.remove('indet'); bar.style.marginLeft='0'; bar.style.width=Math.max(3,Math.min(100,pct))+'%'; } else { bar.classList.add('indet'); bar.style.width='35%'; } } o.hidden=!on; try{ document.body.style.overflow=on?'hidden':''; }catch(e){} }
@@ -14434,7 +14435,7 @@ async function reqMatchBuilding(file, prog){
     // 1.5차: 건물 폴리곤 가운데 (도로명+본번+부번) → __위치오차
     for(var w=0;w<un0.length;w++){ var ob=un0[w]; var bc=reqBuildCentroid(ob.road,ob.mn,ob.sn); if(bc){ ob.p5179=bc.c; ob.flag=REQ_FLAG_OFFSET; ob.src='bld'; ob.bul=bc.bul; ob.eqb=bc.eqb; bldN++; } }
     // 1.6차: 건물 못찾으면 건물군 폴리곤 가운데 (도로명+본번) → __위치오차
-    for(var g=0;g<un0.length;g++){ var og=un0[g]; if(og.p5179)continue; var gc=reqGroupCentroid(og.road,og.mn); if(gc){ og.p5179=gc.c; og.flag=REQ_FLAG_OFFSET; og.src='eqb'; og.bul=''; og.eqb=gc.eqb; bgN++; } }
+    for(var g=0;g<un0.length;g++){ var og=un0[g]; if(og.p5179)continue; var gc=reqGroupCentroid(og.road,og.mn,null,og.sn); if(gc){ og.p5179=gc.c; og.flag=REQ_FLAG_OFFSET; og.src='eqb'; og.bul=''; og.eqb=gc.eqb; bgN++; } }
     var un=un0.filter(function(o){return !o.p5179;});
     // 3차: 남은 미매칭 → 기초구간 추정 → __위치불명확카이스검색추천 (그대로, 많이 틀어짐)
     for(var v=0;v<un.length;v++){ var o2=un[v]; if(o2.p5179)continue;
@@ -14975,14 +14976,14 @@ async function m1BuildMapsFromMap(file){
     var inner=async function(prefix){ var hit=null; zip.forEach(function(path,f){ if(hit||f.dir)return; var nm=path.split('/').pop(); if(nm.indexOf(prefix)===0&&nm.toLowerCase().slice(-4)==='.zip')hit=f; }); if(!hit)return null; var iz=await JSZip.loadAsync(await hit.async('arraybuffer')), base=null; iz.forEach(function(path,f){ if(!base&&!f.dir&&path.toLowerCase().slice(-4)==='.dbf')base=path.slice(0,-4); }); if(!base)return null; var sh=iz.file(base+'.shp')||iz.file(base+'.SHP'), db=iz.file(base+'.dbf')||iz.file(base+'.DBF'); if(!sh||!db)return null; return {zip:iz, shp:sh, rows:reqParseDbf(await db.async('arraybuffer'))}; };
     var roadL=await inner('도로구간('), intL=await inner('기초구간('), bldL=await inner('건물등('), eqbL=await inner('건물군('), emdL=await inner('법정읍면동'), sigL=await inner('시군구경계');
     if(!roadL||!intL) throw new Error('MAP 통파일에서 도로구간·기초구간을 찾지 못했습니다.');
-    var road2man=new Map(), man2intr=new Map(), buld=new Map(), buldMain=new Map(), eqbPoly=new Map(), emd=[];
+    var road2man=new Map(), man2intr=new Map(), buld=new Map(), buldMain=new Map(), buldSub=new Map(), eqbPoly=new Map(), emd=[];
     roadL.rows.forEach(function(r){ var rn=Z(r.ROAD_NM), rs=Z(r.RS_MGNO); if(!rn||!rs)return; if(!road2man.has(rn))road2man.set(rn,new Set()); road2man.get(rn).add(rs); });
     var ig=reqParseShp(await intL.shp.async('arraybuffer')); intL.rows.forEach(function(r,i){ var g=ig[i]; if(!g)return; var c=reqCentroid(g); if(!c)return; var rs=Z(r.RS_MGNO); if(!man2intr.has(rs))man2intr.set(rs,[]); man2intr.get(rs).push({odd:parseInt(Z(r.ODD_BNMN),10),eve:parseInt(Z(r.EVEN_BNMN),10),oddS:parseInt(Z(r.ODD_BNSN),10)||0,eveS:parseInt(Z(r.EVEN_BNSN),10)||0,c:c}); });
     if(bldL){ var bg=reqParseShp(await bldL.shp.async('arraybuffer')); bldL.rows.forEach(function(r,i){ var g=bg[i]; if(!g)return; var c=reqCentroid(g); if(!c)return; var k=Z(r.RS_MGNO)+'|'+parseInt(Z(r.BNMN),10)+'|'+parseInt(Z(r.BNSN)||'0',10); if(!buld.has(k))buld.set(k,{c:c,bul:Z(r.BD_UNQ_NO),eqb:''}); }); }
-    if(eqbL){ var qg=reqParseShp(await eqbL.shp.async('arraybuffer')); eqbL.rows.forEach(function(r,i){ var g=qg[i]; if(!g)return; var mk=Z(r.RS_MGNO)+'|'+parseInt(Z(r.BNMN),10); if(!eqbPoly.has(mk)){ eqbPoly.set(mk,g); buldMain.set(mk,mk); } }); }
+    if(eqbL){ var qg=reqParseShp(await eqbL.shp.async('arraybuffer')); eqbL.rows.forEach(function(r,i){ var g=qg[i]; if(!g)return; var mk=Z(r.RS_MGNO)+'|'+parseInt(Z(r.BNMN),10), ms=mk+'|'+(parseInt(Z(r.BNSN)||'0',10)||0); if(!eqbPoly.has(ms)){ eqbPoly.set(ms,g); buldSub.set(ms,ms); if(!buldMain.has(mk))buldMain.set(mk,ms); } }); }
     if(emdL){ var ep=reqParseShpPoly(await emdL.shp.async('arraybuffer')); emdL.rows.forEach(function(r,i){ if(!ep[i]||!ep[i].length)return; emd.push({nm:Z(r.STDG_NM),rings:ep[i],bb:reqBbox(ep[i])}); }); }
     var sigName=sigL&&sigL.rows[0]?Z(sigL.rows[0].SGG_NM):'';
-    return { layers:[], entrc:new Map(), entrcMeta:new Map(), road2man:road2man, man2intr:man2intr, buld:buld, buldPoly:new Map(), buldMain:buldMain, eqbPoly:eqbPoly, emd:emd, sig:'', sigName:sigName, entN:0, roadN:road2man.size, intN:intL.rows.length, emdN:emd.length, buldN:buld.size, fromMap:true };
+    return { layers:[], entrc:new Map(), entrcMeta:new Map(), road2man:road2man, man2intr:man2intr, buld:buld, buldPoly:new Map(), buldMain:buldMain, buldSub:buldSub, eqbPoly:eqbPoly, emd:emd, sig:'', sigName:sigName, entN:0, roadN:road2man.size, intN:intL.rows.length, emdN:emd.length, buldN:buld.size, fromMap:true };
 }
 // 도로명주소 문자열 → {road, main} (예 '가곡1길 9-0' → 가곡1길 / 9)
 function m1ParseAddr(s){ s=String(s||'').trim(); if(!s||s==='없음')return null; var p=s.split(/\s+/); if(p.length<2)return null; var last=p[p.length-1], road=p.slice(0,p.length-1).join(' '), seg=last.split('-'), main=seg[0], sub=seg[1]||'0'; if(!/^\d+$/.test(main))return null; return {road:road, main:main, sub:sub}; }
@@ -14997,7 +14998,7 @@ async function m1FillMissing(rows, kind){
     var maps=await m1EnsureMaps(), changed=0;
     for(var u=0;u<un.length;u++){ var row=un[u], pa=m1ParseAddr(row[8]), wgs=null, p5179=null, flag='';
         if(isBld && pa && maps){ var bc=reqBuildCentroid(pa.road,pa.main,pa.sub,maps); if(bc){ p5179=bc.c; wgs=reqToWgs(bc.c); flag=REQ_FLAG_OFFSET; } }
-        if(isBld && !wgs && pa && maps){ var gc=reqGroupCentroid(pa.road,pa.main,maps); if(gc){ p5179=gc.c; wgs=reqToWgs(gc.c); flag=REQ_FLAG_OFFSET; } }
+        if(isBld && !wgs && pa && maps){ var gc=reqGroupCentroid(pa.road,pa.main,maps,pa.sub); if(gc){ p5179=gc.c; wgs=reqToWgs(gc.c); flag=REQ_FLAG_OFFSET; } }
         if(!wgs && pa && maps){ var e=reqEstimateSection(pa.road,pa.main,maps,pa.sub); if(e){ p5179=e; wgs=reqToWgs(e); } flag=REQ_FLAG_KAIS; }
         if(!wgs) flag=REQ_FLAG_KAIS;
         if(wgs){ row[1]=wgs[0]; row[2]=wgs[1]; row.spatialMatched=true; if(!String(row[16]||'').trim()){ var emd=reqEmdName(p5179,maps); if(emd)row[16]=emd; } }
