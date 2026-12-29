@@ -3,41 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>케이엠지소프트</title>
+<title>시설물관리 | 주소정보시설물 조사 앱</title>
+<meta name="description" content="건물번호판·도로명판 일제조사와 설치 작업을 지도에서 찾고, 찍고, CSV로 정리하는 앱">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site.css">
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
-       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
-       background:#f4f6f8;color:#1f2933;padding:24px;line-height:1.35}
-  .hero{font-size:40px;font-weight:800;letter-spacing:-1px;margin:0 0 40px;text-align:center}
-  .btns{display:flex;flex-direction:column;gap:14px;width:100%;max-width:360px}
-  .btn{display:block;text-align:center;text-decoration:none;font-size:17px;font-weight:700;
-       padding:18px 20px;border-radius:14px;cursor:pointer;
-       transition:filter .12s ease,transform .02s ease;box-shadow:0 1px 3px rgba(16,24,40,.08),0 1px 2px rgba(16,24,40,.04)}
-  .btn:hover{filter:brightness(1.05)}
-  .btn:active{transform:translateY(1px)}
-  .btn-primary{background:#1565c0;color:#fff}
-  .btn-sub{background:#fff;color:#1f2933;border:1px solid #e2e6ea}
-  .qr{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:#1f2933;background:#fff;border:1px solid #e2e6ea;border-radius:14px;padding:12px;font-size:14px;font-weight:600;text-align:center}
-  .qr svg{width:170px;height:170px;display:block}
-  footer{margin-top:48px;color:#9aa5b1;font-size:13px;text-align:center}
-  .brand{position:fixed;right:18px;bottom:16px;color:#9aa5b1;font-size:13px;font-weight:700;letter-spacing:.5px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;mix-blend-mode:multiply}
-  .brand img{display:block}
-  @media (max-width:480px){ .hero{font-size:30px} .brand{position:static;margin-top:8px;align-items:center} }
+.hero{display:grid;grid-template-columns:1.02fr 1fr;gap:56px;align-items:center;padding-top:64px;padding-bottom:72px}
+body.k .hero h1{font-size:52px;line-height:1.18;letter-spacing:-.045em;margin-bottom:18px}
+.hero .k-lead{max-width:30em;margin-bottom:28px;font-size:18px}
+.cta{display:flex;gap:10px;flex-wrap:wrap}.cta .k-btn{min-height:54px;padding:0 24px;font-size:17px}
+body.k .free{margin:22px 0 0;font-weight:600;font-size:15px}.free:empty{display:none}
+.scene{position:relative}.map{display:block;width:100%;height:auto;border-radius:20px;font-family:var(--k-font)}
+.insp{position:absolute;left:-28px;bottom:26px;width:250px;background:#fff;border-radius:14px;box-shadow:0 14px 38px rgba(16,44,84,.2);padding:16px 18px;font-size:14px;line-height:1.5}
+.insp b{display:block;font-size:17px;letter-spacing:-.02em}.insp .st{color:var(--k-sub);margin-bottom:12px}.insp .bs{display:grid;grid-template-columns:1fr 1fr;gap:6px}.insp .bs span{text-align:center;border-radius:8px;padding:9px 0;font-weight:700;font-size:13.5px;background:var(--k-blue);color:#fff}.insp .bs span+span{background:var(--k-tint);color:var(--k-blue)}
+.flow{background:var(--k-bg);border-top:1px solid var(--k-line);border-bottom:1px solid var(--k-line);padding:72px 0}
+.steps{list-style:none;margin:32px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:32px}
+.steps li{border-top:3px solid var(--k-blue);padding-top:18px;display:flex;flex-direction:column}.steps .no{font-weight:800;color:var(--k-blue);font-size:15px}.steps p{color:var(--k-sub);font-size:15px;flex:1}.steps a{font-weight:600;font-size:15px}
+.get{display:grid;grid-template-columns:1fr auto;gap:56px;align-items:center;padding-top:72px;padding-bottom:72px}
+.qr{width:176px;height:176px;border:1px solid var(--k-line);border-radius:14px;overflow:hidden}.qr svg{display:block;width:100%;height:100%}
+.get .cta{margin-top:22px}
+@media(max-width:960px){.hero{grid-template-columns:1fr;gap:36px;padding-top:40px;padding-bottom:48px}.insp{left:16px;bottom:16px}.steps{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){body.k .hero h1{font-size:36px}.hero .k-lead{font-size:16px}.cta .k-btn{flex:1 1 100%}.insp{position:static;width:auto;margin-top:-28px;margin-left:14px;margin-right:14px;position:relative;left:0;bottom:0}.steps{grid-template-columns:1fr;gap:26px}.flow,.get{padding-top:48px;padding-bottom:48px}.get{grid-template-columns:1fr;gap:28px}}
 </style>
 </head>
-<body>
-  <h1 class="hero">시설물관리 앱 전용<br>자료 만들기</h1>
-  <div class="btns">
-    <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.kmg.facility.manager" style="background:#e65100">앱 다운로드 (Google Play)</a>
-    <a class="qr" href="https://play.google.com/store/apps/details?id=com.kmg.facility.manager"><svg role="img" aria-label="앱 다운로드 QR코드" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" class="segno"><path fill="#fff" d="M0 0h45v45h-45z"/><path class="qrline" stroke="#000" d="M4 4.5h7m1 0h1m1 0h2m1 0h1m1 0h1m2 0h2m3 0h1m2 0h3m1 0h7m-37 1h1m5 0h1m2 0h1m1 0h1m2 0h5m1 0h2m6 0h1m1 0h1m5 0h1m-37 1h1m1 0h3m1 0h1m3 0h1m3 0h2m1 0h5m1 0h1m2 0h3m1 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h4m3 0h1m3 0h2m2 0h4m1 0h1m1 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h2m2 0h1m3 0h2m2 0h3m1 0h1m1 0h3m1 0h1m-37 1h1m5 0h1m1 0h1m2 0h1m4 0h1m1 0h5m2 0h1m2 0h1m1 0h1m5 0h1m-37 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-29 1h2m3 0h3m1 0h2m2 0h1m2 0h1m-25 1h1m3 0h1m1 0h3m1 0h2m1 0h1m1 0h1m2 0h2m1 0h4m2 0h1m1 0h5m2 0h1m-36 1h1m2 0h1m4 0h3m2 0h1m1 0h2m1 0h2m2 0h1m1 0h4m3 0h2m1 0h1m-36 1h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m2 0h1m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m1 0h4m-35 1h3m4 0h3m1 0h4m2 0h2m2 0h2m1 0h1m1 0h1m1 0h2m2 0h4m-34 1h1m2 0h2m1 0h1m1 0h1m1 0h2m1 0h3m1 0h1m1 0h4m4 0h2m2 0h4m-36 1h5m2 0h1m1 0h2m3 0h4m4 0h2m1 0h3m3 0h2m-34 1h2m1 0h1m1 0h2m1 0h1m5 0h3m1 0h1m2 0h1m1 0h2m2 0h1m2 0h5m-32 1h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h3m5 0h1m1 0h2m1 0h1m4 0h2m1 0h1m-35 1h2m1 0h1m2 0h1m1 0h2m1 0h2m1 0h3m2 0h6m4 0h3m1 0h2m-28 1h1m2 0h1m1 0h2m4 0h2m1 0h3m3 0h2m3 0h4m-36 1h4m1 0h6m1 0h2m1 0h1m1 0h3m3 0h2m1 0h2m2 0h1m1 0h1m1 0h1m-35 1h2m2 0h1m3 0h4m3 0h3m1 0h3m1 0h1m3 0h3m1 0h2m1 0h2m-31 1h2m2 0h2m1 0h2m3 0h1m3 0h2m1 0h1m4 0h3m2 0h1m-35 1h5m2 0h1m1 0h1m5 0h2m1 0h1m3 0h2m1 0h4m2 0h2m-31 1h3m1 0h6m3 0h1m1 0h1m2 0h1m1 0h3m1 0h3m2 0h4m-34 1h1m2 0h1m4 0h10m2 0h2m1 0h1m5 0h3m1 0h1m1 0h1m-37 1h1m1 0h1m1 0h3m1 0h1m4 0h1m1 0h1m2 0h2m3 0h2m2 0h1m2 0h2m1 0h3m-36 1h1m4 0h1m4 0h1m1 0h2m2 0h1m2 0h2m2 0h1m1 0h1m1 0h2m2 0h2m-30 1h6m1 0h1m2 0h1m2 0h3m1 0h1m1 0h3m1 0h4m1 0h1m-30 1h3m2 0h1m1 0h3m1 0h1m3 0h2m2 0h4m1 0h1m4 0h2m1 0h3m-37 1h2m1 0h1m1 0h2m3 0h2m2 0h2m1 0h1m1 0h6m1 0h1m1 0h5m1 0h3m-29 1h2m3 0h5m5 0h1m2 0h1m1 0h1m3 0h1m2 0h1m-36 1h7m1 0h2m1 0h1m1 0h1m1 0h1m2 0h1m1 0h5m3 0h1m1 0h1m1 0h1m2 0h1m-36 1h1m5 0h1m2 0h1m1 0h2m1 0h3m2 0h4m3 0h3m3 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h2m1 0h1m4 0h1m3 0h1m3 0h1m1 0h1m1 0h7m1 0h1m-37 1h1m1 0h3m1 0h1m3 0h2m2 0h1m3 0h2m3 0h1m2 0h2m1 0h3m1 0h2m1 0h1m-37 1h1m1 0h3m1 0h1m2 0h4m2 0h1m1 0h3m1 0h1m1 0h1m1 0h3m2 0h1m-31 1h1m5 0h1m2 0h1m4 0h4m1 0h3m2 0h1m2 0h1m2 0h1m1 0h1m1 0h2m-36 1h7m1 0h1m2 0h2m4 0h1m2 0h2m1 0h2m2 0h1m3 0h1m2 0h3"/></svg><span>휴대폰 카메라로 찍으면 바로 다운로드</span></a>
-    <a class="btn btn-primary" href="tool.html">시설물 자료 만들기</a>
-    <a class="btn btn-primary" href="share.html" style="background:#2e7d32">공유자료 올리기 (로그인)</a>
-    <a class="btn btn-primary" href="guide.html" style="background:#00838f">앱 사용설명서</a>
-    <a class="btn btn-sub" href="privacy.html">개인정보처리방침</a>
-    <a class="btn btn-sub" href="delete.html">회원 탈퇴 (계정 삭제)</a>
+<body class="k">
+<main>
+<section class="k-in hero">
+  <div>
+    <h1>번호판 조사,<br>폰 하나로 끝냅니다</h1>
+    <p class="k-lead">건물번호판과 도로명판을 지도에서 찾아 찍고, 점검 결과를 CSV로 정리하는 주소정보시설물 조사 앱입니다. 일제조사, 설치, 신규선점에 씁니다.</p>
+    <div class="cta"><a class="k-btn" href="https://play.google.com/store/apps/details?id=com.kmg.facility.manager">앱 내려받기</a><a class="k-btn w" href="tool.html">PC에서 자료 만들기</a></div>
+    <p class="free" id="free"></p>
   </div>
-  <footer>© 2026 케이엠지소프트</footer>
-  <span class="brand"><img src="vision_logo.png" alt="비전기술" width="67" height="24">KMGSoft</span>
+  <div class="scene"><svg class="map" viewBox="0 0 560 520" role="img" aria-label="지도 위에 건물번호판과 도로명판이 표시되고, 점검을 끝낸 시설물에 체크가 붙은 모습">
+<rect width="560" height="520" fill="#e6edf4"/>
+<path d="M0 0h130v96H0zM330 0h230v120H330zM0 384h130v136H0z" fill="#d6e6d9"/>
+<g fill="#f6f9fc" stroke="#cbd7e3" stroke-width="1.5"><path d="M30 150h92v70H30zM36 308h70v56H36zM232 30h70v82h-70zM258 156h96v62h-96zM386 150h70v74h-70zM478 160h62v60h-62zM260 330h84v76h-84zM372 336h72v62h-72zM470 330h70v92h-70zM170 420h60v80h-60zM262 438h90v60h-90zM386 430h70v70h-70z"/></g>
+<g fill="none" stroke-linecap="round"><path d="M-20 274 580 274" stroke="#c4d1de" stroke-width="46"/><path d="M186-20 186 540" stroke="#c4d1de" stroke-width="40"/><path d="M-20 274 580 274" stroke="#fff" stroke-width="42"/><path d="M186-20 186 540" stroke="#fff" stroke-width="36"/><path d="M200 274H570M-10 274H170" stroke="#e8c447" stroke-width="2" stroke-dasharray="14 12"/></g>
+<g transform="translate(206 262)"><rect x="-6" y="8" width="7" height="40" fill="#7c8ba0"/><path d="M0-26H190L212-3 190 20H0Z" fill="#0b4ea2" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text x="16" y="6" fill="#fff" font-size="25" font-weight="800">중앙로 <tspan font-size="18" font-weight="600">1 → 160</tspan></text></g>
+<g transform="translate(76 186) scale(1)"><path d="M0-34 27-15v34H-27V-15Z" fill="#8a9bb0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">5</text><circle cx="24" cy="-20" r="11" fill="#157a45" stroke="#fff" stroke-width="2.5"/><path d="M19-20l4 4 6-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(70 342) scale(1)"><path d="M0-34 27-15v34H-27V-15Z" fill="#8a9bb0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">6</text><circle cx="24" cy="-20" r="11" fill="#157a45" stroke="#fff" stroke-width="2.5"/><path d="M19-20l4 4 6-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(268 72) scale(1)"><path d="M0-34 27-15v34H-27V-15Z" fill="#8a9bb0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">8</text><circle cx="24" cy="-20" r="11" fill="#157a45" stroke="#fff" stroke-width="2.5"/><path d="M19-20l4 4 6-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(306 188) scale(1)"><path d="M0-34 27-15v34H-27V-15Z" fill="#8a9bb0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">12</text><circle cx="24" cy="-20" r="11" fill="#157a45" stroke="#fff" stroke-width="2.5"/><path d="M19-20l4 4 6-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(422 190) scale(1)"><path d="M0-34 27-15v34H-27V-15Z" fill="#0b4ea2" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">16</text></g><g transform="translate(508 192) scale(1)"><path d="M0-34 27-15v34H-27V-15Z" fill="#0b4ea2" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">18</text></g><g transform="translate(302 370) scale(1)"><path d="M0-34 27-15v34H-27V-15Z" fill="#8a9bb0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">11</text><circle cx="24" cy="-20" r="11" fill="#157a45" stroke="#fff" stroke-width="2.5"/><path d="M19-20l4 4 6-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(406 366) scale(1.28)"><path d="M0-34 27-15v34H-27V-15Z" fill="#0b4ea2" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">15</text></g><g transform="translate(200 456) scale(1)"><path d="M0-34 27-15v34H-27V-15Z" fill="#8a9bb0" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">3</text><circle cx="24" cy="-20" r="11" fill="#157a45" stroke="#fff" stroke-width="2.5"/><path d="M19-20l4 4 6-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(420 466) scale(1)"><path d="M0-34 27-15v34H-27V-15Z" fill="#0b4ea2" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><text y="10" text-anchor="middle" fill="#fff" font-size="21" font-weight="800">17</text></g>
+</svg>
+    <div class="insp" aria-hidden="true"><b>중앙로 15</b><div class="st">건물번호판, 정상</div><div class="bs"><span>촬영및저장</span><span>점검완</span></div></div>
+  </div>
+</section>
+<section class="flow"><div class="k-in">
+  <h2>일하는 순서</h2>
+  <ol class="steps">
+    <li><span class="no">1</span><h3>PC에서 자료 만들기</h3><p>공간데이터와 설치현황 엑셀을 넣으면 앱에서 쓸 CSV가 나옵니다.</p><a href="tool.html">자료 만들기</a></li>
+    <li><span class="no">2</span><h3>같이 일할 사람과 나누기</h3><p>자료를 올리고 아이디를 추가하면 여러 폰이 같은 자료로 일합니다.</p><a href="share.html">공유자료 올리기</a></li>
+    <li><span class="no">3</span><h3>현장에서 점검하기</h3><p>지도에서 시설물을 눌러 찍고 저장합니다. 끝낸 시설물은 다른 폰에도 바로 표시됩니다.</p><a href="guide.html">사용설명서</a></li>
+    <li><span class="no">4</span><h3>PC에서 정리하기</h3><p>모든 폰의 점검 결과가 합쳐진 CSV를 내려받습니다.</p><a href="share.html">작업한 CSV 받기</a></li>
+  </ol>
+</div></section>
+<section class="k-in get">
+  <div><h2>안드로이드 폰에 설치하세요</h2><p class="k-lead">휴대폰 카메라로 QR코드를 비추면 구글 플레이로 갑니다.</p><div class="cta"><a class="k-btn" href="https://play.google.com/store/apps/details?id=com.kmg.facility.manager">구글 플레이에서 열기</a><a class="k-btn w" href="signup.html">회원가입</a></div></div>
+  <a class="qr" href="https://play.google.com/store/apps/details?id=com.kmg.facility.manager"><svg role="img" aria-label="앱 다운로드 QR코드" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" class="segno"><path fill="#fff" d="M0 0h45v45h-45z"/><path class="qrline" stroke="#000" d="M4 4.5h7m1 0h1m1 0h2m1 0h1m1 0h1m2 0h2m3 0h1m2 0h3m1 0h7m-37 1h1m5 0h1m2 0h1m1 0h1m2 0h5m1 0h2m6 0h1m1 0h1m5 0h1m-37 1h1m1 0h3m1 0h1m3 0h1m3 0h2m1 0h5m1 0h1m2 0h3m1 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h4m3 0h1m3 0h2m2 0h4m1 0h1m1 0h1m1 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h1m3 0h1m1 0h2m2 0h1m3 0h2m2 0h3m1 0h1m1 0h3m1 0h1m-37 1h1m5 0h1m1 0h1m2 0h1m4 0h1m1 0h5m2 0h1m2 0h1m1 0h1m5 0h1m-37 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-29 1h2m3 0h3m1 0h2m2 0h1m2 0h1m-25 1h1m3 0h1m1 0h3m1 0h2m1 0h1m1 0h1m2 0h2m1 0h4m2 0h1m1 0h5m2 0h1m-36 1h1m2 0h1m4 0h3m2 0h1m1 0h2m1 0h2m2 0h1m1 0h4m3 0h2m1 0h1m-36 1h3m1 0h1m1 0h1m1 0h1m1 0h1m1 0h2m2 0h1m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m1 0h4m-35 1h3m4 0h3m1 0h4m2 0h2m2 0h2m1 0h1m1 0h1m1 0h2m2 0h4m-34 1h1m2 0h2m1 0h1m1 0h1m1 0h2m1 0h3m1 0h1m1 0h4m4 0h2m2 0h4m-36 1h5m2 0h1m1 0h2m3 0h4m4 0h2m1 0h3m3 0h2m-34 1h2m1 0h1m1 0h2m1 0h1m5 0h3m1 0h1m2 0h1m1 0h2m2 0h1m2 0h5m-32 1h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h3m5 0h1m1 0h2m1 0h1m4 0h2m1 0h1m-35 1h2m1 0h1m2 0h1m1 0h2m1 0h2m1 0h3m2 0h6m4 0h3m1 0h2m-28 1h1m2 0h1m1 0h2m4 0h2m1 0h3m3 0h2m3 0h4m-36 1h4m1 0h6m1 0h2m1 0h1m1 0h3m3 0h2m1 0h2m2 0h1m1 0h1m1 0h1m-35 1h2m2 0h1m3 0h4m3 0h3m1 0h3m1 0h1m3 0h3m1 0h2m1 0h2m-31 1h2m2 0h2m1 0h2m3 0h1m3 0h2m1 0h1m4 0h3m2 0h1m-35 1h5m2 0h1m1 0h1m5 0h2m1 0h1m3 0h2m1 0h4m2 0h2m-31 1h3m1 0h6m3 0h1m1 0h1m2 0h1m1 0h3m1 0h3m2 0h4m-34 1h1m2 0h1m4 0h10m2 0h2m1 0h1m5 0h3m1 0h1m1 0h1m-37 1h1m1 0h1m1 0h3m1 0h1m4 0h1m1 0h1m2 0h2m3 0h2m2 0h1m2 0h2m1 0h3m-36 1h1m4 0h1m4 0h1m1 0h2m2 0h1m2 0h2m2 0h1m1 0h1m1 0h2m2 0h2m-30 1h6m1 0h1m2 0h1m2 0h3m1 0h1m1 0h3m1 0h4m1 0h1m-30 1h3m2 0h1m1 0h3m1 0h1m3 0h2m2 0h4m1 0h1m4 0h2m1 0h3m-37 1h2m1 0h1m1 0h2m3 0h2m2 0h2m1 0h1m1 0h6m1 0h1m1 0h5m1 0h3m-29 1h2m3 0h5m5 0h1m2 0h1m1 0h1m3 0h1m2 0h1m-36 1h7m1 0h2m1 0h1m1 0h1m1 0h1m2 0h1m1 0h5m3 0h1m1 0h1m1 0h1m2 0h1m-36 1h1m5 0h1m2 0h1m1 0h2m1 0h3m2 0h4m3 0h3m3 0h3m1 0h1m-37 1h1m1 0h3m1 0h1m1 0h2m1 0h1m4 0h1m3 0h1m3 0h1m1 0h1m1 0h7m1 0h1m-37 1h1m1 0h3m1 0h1m3 0h2m2 0h1m3 0h2m3 0h1m2 0h2m1 0h3m1 0h2m1 0h1m-37 1h1m1 0h3m1 0h1m2 0h4m2 0h1m1 0h3m1 0h1m1 0h1m1 0h3m2 0h1m-31 1h1m5 0h1m2 0h1m4 0h4m1 0h3m2 0h1m2 0h1m2 0h1m1 0h1m1 0h2m-36 1h7m1 0h1m2 0h2m4 0h1m2 0h2m1 0h2m2 0h1m3 0h1m2 0h3"/></svg></a>
+</section>
+</main>
+<script src="site.js"></script>
+<script>{ const f=KMG.freeText(); if(f) document.getElementById("free").textContent=f+"까지 모두 무료로 씁니다."; }</script>
 </body>
 </html>

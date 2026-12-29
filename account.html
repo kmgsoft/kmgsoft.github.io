@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 계정 | 시설물관리</title>
+
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site.css">
+<style>
+.big{font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.3;margin:0 0 6px}.kv{display:grid;grid-template-columns:120px 1fr;gap:12px 16px;font-size:15px;margin:0}.kv dt{color:var(--k-sub)}.kv dd{margin:0;overflow-wrap:anywhere}
+.sec{padding:32px 0;border-top:1px solid var(--k-line)}.sec:first-of-type{border-top:0;padding-top:12px}.code{font-size:30px;font-weight:800;letter-spacing:.08em;color:var(--k-blue)}
+.cp{list-style:none;margin:0;padding:0}.cp li{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--k-line)}
+</style>
+</head>
+<body class="k">
+<main class="k-in k-narrow k-page">
+<h1>내 계정</h1><p class="k-msg" id="msg">불러오는 중</p>
+<div id="body" hidden>
+<section class="sec"><p class="big" id="ph"></p><p class="k-sub k-pre" id="pt"></p></section>
+<section class="sec"><h2>회원정보</h2><dl class="kv" id="kv"></dl><div class="k-row" style="margin-top:22px;flex-wrap:wrap"><button class="k-btn w s" id="nm">이름 바꾸기</button><button class="k-btn w s" id="pw">비밀번호 바꾸기</button></div><p class="k-sub" style="margin:14px 0 0">휴대폰번호와 회사 정보는 앱의 [내 계정]에서 바꿉니다.</p></section>
+<section class="sec" id="inv"><h2>내 초대코드</h2><div class="k-row"><span class="code" id="code"></span><button class="k-btn w s" id="cp">복사</button></div><p class="k-sub" style="margin:10px 0 0">이 코드를 넣고 가입한 사람이 첫 결제를 하면 30일, 그다음 결제부터는 결제할 때마다 7일 무료쿠폰을 받습니다.</p></section>
+<section class="sec" id="cps" hidden><h2>쿠폰</h2><ul class="cp" id="cl"></ul><p class="k-sub" style="margin:12px 0 0">쿠폰은 앱의 [내 계정 → 이용권 · 결제 → 쿠폰함]에서 씁니다.</p></section>
+<section class="sec"><div class="k-row"><button class="k-btn w" id="out">로그아웃</button><a class="k-btn r" href="delete.html">회원 탈퇴</a></div></section>
+</div>
+</main>
+<script src="site.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+// 계정 화면 채우기: 이용기간, 회원정보, 초대코드, 쿠폰
+async function draw(){ const {u,d}=await KMG.need(); const {db}=await KMG.load(); await KMG.conf(); const p=KMG.period(d); $("ph").textContent=p.h; $("pt").textContent=p.t;
+  const rows=[["이메일",u.email],["이름",d.name],["휴대폰",d.phone],["회원 유형",d.memberType==="biz"?"사업자":d.memberType==="personal"?"개인":""],["회사",d.companyName],["사업자번호",d.bizNo],["가입일",d.createdAt?KMG.day(d.createdAt):""]];
+  $("kv").innerHTML=rows.filter(r=>r[1]).map(r=>`<dt>${r[0]}</dt><dd>${KMG.esc(r[1])}</dd>`).join(""); $("inv").hidden=!d.myInviteCode; $("code").textContent=d.myInviteCode||""; $("msg").textContent=""; $("body").hidden=false;
+  $("nm").onclick=async()=>{ const v=await KMG.ask("이름 바꾸기","이름",d.name||""); if(v===null) return; if(!v||v.length>30){ KMG.toast("이름은 1~30자로 적으세요"); return; } try{ await db.collection("users").doc(u.uid).update({name:v}); KMG.toast("이름을 바꿨습니다"); draw(); }catch(e){ KMG.toast(KMG.emsg(e)); } };
+  $("pw").onclick=async()=>{ if(!await KMG.dlg({title:"비밀번호 바꾸기",text:`${u.email} 로 비밀번호를 새로 정하는 메일을 보냅니다.`,ok:"메일 보내기",cancel:"취소"})) return; try{ const {auth}=await KMG.load(); await auth.sendPasswordResetEmail(u.email); KMG.toast("메일을 보냈습니다"); }catch(e){ KMG.toast(KMG.emsg(e)); } };
+  $("cp").onclick=async()=>{ try{ await navigator.clipboard.writeText(d.myInviteCode); KMG.toast("복사했습니다"); }catch(e){ KMG.toast("복사하지 못했습니다. 코드를 직접 적어 주세요."); } };
+  $("out").onclick=async()=>{ const {auth}=await KMG.load(); await auth.signOut(); location.replace("index.html"); };
+  try{ const q=await db.collection("coupons").where("ownerEmail","==",u.email.toLowerCase()).get(); const l=q.docs.map(x=>x.data()).sort((a,b)=>(a.status==="active"?0:1)-(b.status==="active"?0:1)); $("cps").hidden=!l.length; $("cl").innerHTML=l.map(c=>`<li><b>${Number(c.days)||0}일 무료쿠폰</b><span>${c.status==="active"?"쓸 수 있음":c.status==="used"?"사용함":"정지됨"}</span></li>`).join(""); }catch(e){ $("cps").hidden=true; } }
+draw().catch(e=>{ $("msg").className="k-msg err"; $("msg").textContent=KMG.emsg(e); });
+</script>
+</body>
+</html>

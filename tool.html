@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>시설물관리 앱전용 자료만들기</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    <link rel="stylesheet" href="site.css">
     <style>
         #appTitleRow {
             align-items: center;
@@ -898,13 +901,37 @@ button{ margin-top:1px; margin-bottom:1px; }
 .kmg-sep{ border:0; border-top:2px solid #c3cbd6; margin:14px 2px; }
 .mobile-only{ display:none; }
 @media (max-width:640px){ .mobile-only{ display:list-item; } }
+/* ===== 홈페이지 공통 모양에 맞춤 (불러옴=초록, 실패=빨강 같은 상태 색은 위 규칙 그대로) ===== */
+:root{--kmg-bg:#f5f8fb;--kmg-line:#dbe3ec;--kmg-text:#13233a;--kmg-sub:#53637a;--kmg-shadow:none}
+body{font-family:var(--k-font);max-width:1072px;padding:0 24px;line-height:1.55;word-break:keep-all;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.k-top,.k-foot{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}.k-foot{margin-top:64px}
+#appTitleRow{background:none;border:0;padding:40px 0 20px;margin:0}#appTitleRow h1{font-size:34px;letter-spacing:-.035em}
+body>hr{display:none}
+button{background:#fff;color:#13233a;border-color:#c5d0dc;border-radius:9px;min-height:40px;font-size:14px;box-shadow:none}
+button:hover{filter:none;border-color:#0b4ea2}
+#aggregateFacilityLoadButton:not(.is-loaded),#spatialDataButton:not(.is-loaded):not(.is-partial):not(.is-failed),#reqSpatialBtn:not(.is-loaded):not(.is-failed),#reqAllLoadBtn:not(.is-loaded){background:#0b4ea2;border-color:#0b4ea2;color:#fff}
+#usageGuideButton,#detailReferenceButton{min-height:0;border:0;color:#0b4ea2;font-weight:600}
+.mode-block{border-radius:14px;margin:16px 0;padding:0 24px 20px}.mode-block:not([open]){padding-bottom:0}
+.mode-block>.mode-summary{font-size:18px;letter-spacing:-.02em;padding:22px 24px;margin:0 -24px;line-height:1.4;border-radius:14px}
+.mode-block>.mode-summary:hover{background:var(--k-tint)}.mode-block[open]>.mode-summary:hover{background:none}
+#modeLocalSpatial>.mode-summary,#modeRequestSpatial>.mode-summary{color:#13233a}
+.mode-note{font-size:14px;color:#2c3d55;background:var(--k-tint);border-radius:10px;padding:14px 16px}
+.facility-task-heading{border-left:0;padding-left:0;font-size:17px;margin:20px 0 8px}
+.kmg-sep{border-top:1px solid var(--kmg-line);margin:20px 0}
+#spatialDataControls,#reqSpatialControls,#sectionDownloadDetails,#reqSectionDl,#aggregateFacilityLoadSection,#reqAggSection,#buildingNumberControls,.installationDatasetControls,#editedFacilityCsvControls,#buildingNumberPolygonDetails,#reqBuildingPolyDetails,#installationCommonControls,#req2CommonControls{border:0;border-radius:0;box-shadow:none;background:none;padding:0;margin:0}
+#buildingNumberControls,.installationDatasetControls{border-top:1px solid var(--kmg-line);padding:14px 0 10px}#sectionDownloadDetails,#reqSectionDl,#buildingNumberPolygonDetails,#reqBuildingPolyDetails{padding:6px 0 12px}#buildingNumberPolygonDetails .installationDatasetControls,#reqBuildingPolyDetails .installationDatasetControls{border-top:0}
+#installationCommonControls>div,#req2CommonControls>div{border-bottom:0;padding-bottom:0}#installationCommonControls legend,#req2CommonControls legend{padding:0;margin-bottom:6px;font-size:17px;font-weight:800}
+#aggregateDownloadDivider,.facility-task-divider,#editedFacilityCsvDivider{border-top:1px solid var(--kmg-line);margin:20px 0}
+button.saved-contents{min-height:0;color:var(--kmg-sub)}
+.building-number-panel,#spatialResultPanel,#spatialImportMenuPanel,#spatialLoadingPanel,#bulkDuplicateResolutionPanel,.req2-popup-box{border-radius:16px}
+@media(max-width:760px){body{padding:0 18px}#appTitleRow{padding-top:28px}#appTitleRow h1{font-size:26px}.mode-block{padding:0 16px 16px}.mode-block>.mode-summary{font-size:16px;padding:18px 16px;margin:0 -16px}}
 </style>
 </head>
 <body>
 <div id="envWarnBar" style="display:none;position:sticky;top:0;z-index:9999;background:#b00020;color:#fff;padding:10px 14px;font-size:14px;line-height:1.5;box-shadow:0 2px 6px rgba(0,0,0,.2)"><span id="envWarnMsg"></span><button type="button" id="envWarnClose" style="float:right;background:rgba(255,255,255,.25);border:0;color:#fff;border-radius:6px;padding:2px 10px;cursor:pointer">닫기</button></div>
     <!-- 제목: 시설물관리 앱전용 자료 만들기 -->
     <header id="appTitleRow">
-        <h1>시설물관리 앱전용 자료만들기</h1>
+        <h1>자료 만들기</h1>
         <div id="exampleDownloadControls">
             <button id="usageGuideButton" type="button">사용방법</button>
             <button id="detailReferenceButton" type="button" hidden>주의사항</button>
@@ -15026,6 +15053,19 @@ async function m1FillMissing(rows, kind){
   if (msgs.length) { var bar=document.getElementById("envWarnBar"), m=document.getElementById("envWarnMsg");
     if (bar && m) { m.innerHTML = msgs.join("<br>"); bar.style.display="block"; var c=document.getElementById("envWarnClose"); if (c) c.onclick=function(){ bar.style.display="none"; }; } }
 } catch (e) {} })();
+</script>
+<script src="site.js"></script>
+<script>
+// ①② 는 로그인한 회원만 열림: 로그인 안 했으면 펼치지 않고 로그인 안내창을 띄움
+(function(){ var on=false, checked=null, ids=["modeLocalSpatial","modeRequestSpatial"];
+  // 로그인 상태 확인 (화면 열 때 한 번, 안내창을 닫고 다시 누르면 새로)
+  function check(){ return checked||(checked=KMG.state().then(function(r){ on=r.code==="ok"; if(!on) checked=null; return r; },function(e){ checked=null; throw e; })); }
+  ids.forEach(function(id){ var d=document.getElementById(id); d.querySelector("summary").addEventListener("click",function(e){ if(on) return; e.preventDefault();
+    check().then(function(r){ if(on){ d.open=true; return; } if(r.code==="profile"){ location.href="signup.html"; return; }
+      return KMG.dlg({title:r.code==="blocked"?"사용할 수 없는 계정입니다":"로그인이 필요합니다",text:r.code==="blocked"?"관리자에게 문의해 주세요.":"자료 만들기는 회원만 쓸 수 있습니다. 앱과 같은 아이디로 로그인하세요.",ok:r.code==="blocked"?"확인":"로그인",cancel:"닫기"}).then(function(v){ if(v&&r.code!=="blocked") location.href="login.html?next=tool.html"; });
+    }).catch(function(x){ KMG.dlg({title:"로그인을 확인하지 못했습니다",text:KMG.emsg(x)}); }); });
+    d.addEventListener("toggle",function(){ if(d.open&&!on) d.open=false; }); });
+  check().catch(function(){}); })();
 </script>
 </body>
 </html>

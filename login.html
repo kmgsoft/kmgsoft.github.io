@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로그인 | 시설물관리</title>
+
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="k k-tint">
+<main class="k-in k-form k-page">
+<div class="k-panel" id="pLogin">
+  <h1 style="font-size:26px">로그인</h1><p class="k-sub">앱과 같은 아이디를 씁니다. 여기서 로그인해도 폰의 앱은 로그아웃되지 않습니다.</p>
+  <form id="f">
+    <div class="k-f"><label for="em">이메일</label><input id="em" type="email" autocomplete="username" required></div>
+    <div class="k-f"><label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password" required></div>
+    <button class="k-btn full" id="go">로그인</button><p class="k-msg" id="msg" role="status"></p>
+  </form>
+  <div class="k-row" style="justify-content:space-between;margin-top:20px"><button class="k-link" id="forgot" type="button">비밀번호 찾기</button><a href="signup.html" style="font-weight:600;font-size:15px">회원가입</a></div>
+</div>
+<div class="k-panel" id="pVerify" hidden>
+  <h1 style="font-size:26px">메일 인증이 필요합니다</h1><p class="k-sub k-pre" id="vt"></p>
+  <button class="k-btn full" id="vok">인증했습니다</button>
+  <div class="k-row" style="justify-content:space-between;margin-top:18px"><button class="k-link" id="vre">인증메일 다시 보내기</button><button class="k-link" id="vout">로그아웃</button></div>
+</div>
+</main>
+<script src="site.js"></script>
+<script>
+const $=i=>document.getElementById(i); let sent=0;
+const say=(t,c)=>{ $("msg").textContent=t; $("msg").className="k-msg "+(c||""); };
+// 로그인된 뒤: 막힌 계정·회원정보 없음·메일 인증 전을 나누고, 괜찮으면 이용기간 안내 → 원래 가려던 화면
+async function enter(tell){ const r=await KMG.state();
+  if(r.code==="login") return; if(r.code==="blocked"){ say("관리자가 차단한 계정입니다. 문의해 주세요.","err"); return; }
+  if(r.code==="profile"){ location.replace("signup.html"); return; }
+  if(r.code==="verify"){ $("vt").textContent=`${r.u.email} 로 보낸 메일의 링크를 누른 뒤 [인증했습니다]를 누르세요.\n메일이 안 보이면 스팸함을 확인하세요.`; $("pLogin").hidden=true; $("pVerify").hidden=false; return; }
+  if(tell&&r.d.isTester!==true){ await KMG.conf(); const p=KMG.period(r.d); await KMG.dlg({title:p.h,text:p.t||"앱을 켜서 같은 아이디로 로그인하세요."}); }
+  location.replace(KMG.next()); }
+$("f").onsubmit=async e=>{ e.preventDefault(); $("go").disabled=true; say("로그인하는 중");
+  try{ const {auth}=await KMG.load(); await auth.signInWithEmailAndPassword($("em").value.trim(),$("pw").value); say(""); await enter(true); }catch(x){ say(KMG.emsg(x),"err"); } $("go").disabled=false; };
+// 비밀번호 찾기: 새로 정하는 메일 보내기 (가입 여부는 알려주지 않음)
+$("forgot").onclick=async()=>{ const m=await KMG.ask("비밀번호 찾기","가입한 이메일",$("em").value.trim()); if(!m) return;
+  try{ const {auth}=await KMG.load(); await auth.sendPasswordResetEmail(m); }catch(x){ if(x.code!=="auth/user-not-found"){ say(KMG.emsg(x),"err"); return; } }
+  KMG.dlg({title:"메일을 확인하세요",text:`${m} 로 가입했다면 비밀번호를 새로 정하는 메일이 갑니다.\n안 보이면 스팸함을 확인하세요.`}); };
+$("vok").onclick=async()=>{ const {auth}=await KMG.load(); try{ await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); }catch(x){ KMG.toast(KMG.emsg(x)); return; } if(auth.currentUser.emailVerified) enter(true); else KMG.toast("아직 인증되지 않았습니다. 메일의 링크를 먼저 누르세요."); };
+$("vre").onclick=async()=>{ const left=60-Math.floor((Date.now()-sent)/1000); if(left>0){ KMG.toast(left+"초 뒤에 다시 보낼 수 있습니다"); return; } try{ const {auth}=await KMG.load(); await auth.currentUser.sendEmailVerification(); sent=Date.now(); KMG.toast("인증메일을 보냈습니다"); }catch(x){ KMG.toast(KMG.emsg(x)); } };
+$("vout").onclick=async()=>{ const {auth}=await KMG.load(); await auth.signOut(); location.reload(); };
+enter(false).catch(x=>say(KMG.emsg(x),"err"));
+</script>
+</body>
+</html>
