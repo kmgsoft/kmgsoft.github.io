@@ -108,7 +108,7 @@ $("newBtn").onclick = async ()=>{ const raw=prompt("새 공유자료 이름 (예
 
 // 공유자료 카드 1개
 function card(p){ const c=document.createElement("div"); c.className="card";
-  const info=`CSV: ${p.csv?`${p.csv.name} (${mb(p.csv.size)}, ${dt(p.csv.at)})`:"아직 없음"}\n공간데이터: ${p.sp?`${p.sp.name} (${mb(p.sp.size)}, ${dt(p.sp.at)})${p.sp.layers?" · "+p.sp.layers.join("·"):""}`:"아직 없음"}\n공유 아이디 ${(p.memberEmails||[]).length}명`;
+  const info=`CSV: ${p.csv?`${p.csv.name} (${mb(p.csv.size)}, ${dt(p.csv.at)})`:"아직 없음"}\n공간데이터: ${p.sp?`${p.sp.name} (${mb(p.sp.size)}, ${dt(p.sp.at)})${p.sp.layers?" · "+p.sp.layers.join("·"):""}`:"아직 없음"}${Object.keys(p).filter(k=>/^sp\d+$/.test(k)).map(k=>`\n공간데이터: ${p[k].name} (${mb(p[k].size)}, ${dt(p[k].at)})`).join("")}\n공유 아이디 ${(p.memberEmails||[]).length}명`;
   c.innerHTML=`<div class="row"><b></b><span class="meta" data-k="cnt"></span></div><div class="meta"></div>
    <button class="b1" data-a="csv">${p.csv?"CSV 바꾸기":"CSV 올리기"}</button><button class="b3" data-a="sp">${p.sp?"공간데이터 바꾸기":"공간데이터 올리기"}</button><button class="b4" data-a="mem">공유 아이디</button><button class="b5" data-a="ren">이름</button><button class="b6" data-a="del">삭제</button>
    <div class="bar"><div></div></div><div class="msg"></div>
@@ -140,7 +140,7 @@ function card(p){ const c=document.createElement("div"); c.className="card";
   c.querySelector('[data-a="ren"]').onclick=async()=>{ const nm=prompt("공유자료 이름",p.name); if(nm===null) return; try{ await db.collection("projects").doc(p.id).update({name:nm.trim()||"공유자료",updatedAt:Date.now()}); loadList(); }catch(e){ alert("실패: "+emsg(e)); } };
   c.querySelector('[data-a="del"]').onclick=async()=>{ if(!confirm(`'${p.name}'을(를) 서버에서 삭제합니다.\n올린 CSV·공간데이터·점검내용 공유 기록이 모두 지워지고 되돌릴 수 없습니다.`)) return; if(!confirm("정말 삭제할까요? (마지막 확인)")) return;
     busy(true,"삭제 중..."); try{ const col=db.collection("projects").doc(p.id).collection("chunks");
-      for(const [k,m] of [["csv",p.csv],["sp",p.sp]]) if(m) for(let i=0;i<m.chunks;i++) await col.doc(`${k}_${m.ver}_${i}`).delete().catch(()=>{});
+      for(const [k,m] of Object.entries(p).filter(([k])=>/^(csv|sp\d*)$/.test(k))) if(m) for(let i=0;i<m.chunks;i++) await col.doc(`${k}_${m.ver}_${i}`).delete().catch(()=>{});
       try{ const r=await getRtdb(); for(const n of ["rows","newPoints","newNumBase","newNumCounter"]) await r.ref(n+"/"+p.id).remove().catch(()=>{}); await r.ref("projMembers/"+p.id).remove().catch(()=>{}); await r.ref("projOwner/"+p.id).remove().catch(()=>{}); }catch(e){}
       await db.collection("projects").doc(p.id).delete(); loadList(); }catch(e){ fail("삭제 실패: "+emsg(e)); } };
   return c; }
