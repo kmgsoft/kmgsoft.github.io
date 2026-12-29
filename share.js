@@ -9,6 +9,10 @@ const own=p=>p.ownerUid===U.uid, canUp=p=>own(p)||!(p.noUpload||[]).includes(me)
 const err=(t,e)=>KMG.dlg({title:t,text:KMG.emsg(e)});
 const sure=(title,text,ok)=>KMG.dlg({title,text,ok,cancel:"취소"});
 async function sha(buf){ return [...new Uint8Array(await crypto.subtle.digest("SHA-256",buf))].map(b=>b.toString(16).padStart(2,"0")).join(""); }
+// 내려받는 작업 결과 종류
+const OUT=[["csv","시설물 전체 목록","올린 CSV에 점검한 시설물만 점검완으로 바꾼 것"],["log","점검 기록","점검한 시설물만. 점검내용과 옮긴 좌표가 들어 있음"],["mt","유지보수 목록","유지보수용으로 복사해 고친 것"],["np","신규선점 목록","새로 찍은 자리"]];
+// 삭제 두 번째 확인
+const really=n=>sure("진짜로 삭제하시겠습니까?",`${n}\n\n삭제하면 되돌릴 수 없습니다.`,"진짜 삭제");
 // 파일로 저장
 function save(data,name){ const a=document.createElement("a"); a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data])); a.download=name.replace(/[\\/:*?"<>|]/g,"_"); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }
 // 목록 다시 그리기
@@ -20,12 +24,16 @@ $("new").onclick=async()=>{ const nm=await KMG.ask("새 공유자료","이름 (�
   try{ const r=await KMG.rtdb(); await ref.set({name:nm||"공유자료",ownerUid:U.uid,ownerEmail:me,memberEmails:[],createdAt:now,updatedAt:now}); try{ await r.ref("projOwner/"+ref.id).set(U.uid); }catch(e){ await ref.delete().catch(()=>{}); throw e; } openId=ref.id; await load(); }catch(e){ err("만들지 못했습니다",e); } };
 // 공유자료 하나
 function card(p){ const c=document.createElement("details"); c.className="pj"; c.open=p.id===openId; const sp=sps(p), mem=p.memberEmails||[], ban=p.noUpload||[], up=canUp(p), mine=own(p);
-  const file=(k,kind)=>{ const m=p[k]; return `<div class="li"><div class="nm"><b>${esc(m.name)}</b><span>${kind}, ${mb(m.size)}, ${dt(m.at)}</span></div><button class="k-btn w s" data-a="get" data-k="${k}">받기</button>${up?`<button class="k-btn w s" data-a="put" data-k="${k}">바꾸기</button>`:""}${mine?`<button class="k-btn r s" data-a="rmf" data-k="${k}">삭제</button>`:""}</div>`; };
+  const file=(k,kind)=>{ const m=p[k]; return `<div class="li"><div class="nm"><b>${esc(m.name)}</b><span>${kind}, ${mb(m.size)}, ${dt(m.at)}</span></div><button class="k-btn w s" data-a="get" data-k="${k}">원본 받기</button>${up?`<button class="k-btn w s" data-a="put" data-k="${k}">바꾸기</button>`:""}${mine?`<button class="k-btn r s" data-a="rmf" data-k="${k}">삭제</button>`:""}</div>`; };
   c.innerHTML=`<summary><div class="tt"><b>${esc(p.name)}</b><span>${mine?"내가 올린 자료":esc(p.ownerEmail)+" 님이 공유"}, 파일 ${(p.csv?1:0)+sp.length}개, 공유 아이디 ${mem.length}명</span></div></summary><div class="in">
    <div data-p hidden style="margin-bottom:20px"><div class="bar"><i></i></div><span class="k-sub" role="status"></span></div>
-   <div class="res"><div><h3>작업한 결과 받기</h3><p>모든 폰의 점검, 유지보수, 신규선점을 합친 CSV를 압축파일로 받습니다. 사진은 각 폰에 있습니다.</p></div><button class="k-btn" data-a="merge">작업 결과 받기</button></div>
-   <div class="gp"><h3>파일</h3>${p.csv?file("csv","시설물 CSV"):`<div class="li"><div class="nm"><span>시설물 CSV가 아직 없습니다</span></div>${up?'<button class="k-btn s" data-a="put" data-k="csv">CSV 올리기</button>':""}</div>`}${sp.map(k=>file(k,"공간데이터")).join("")}${up&&sp.length<SP_MAX?'<div class="li"><button class="k-btn w s" data-a="put" data-k="sp+">공간데이터 추가</button></div>':""}${up?"":'<p class="k-sub" style="margin-top:10px">올린 사람이 파일 올리기를 막아 둔 자료입니다. 받기만 됩니다.</p>'}</div>
-   ${mine?`<div class="gp"><h3>공유 아이디</h3><form class="k-row" data-add style="margin-bottom:10px"><input class="k-i" type="email" placeholder="같이 일할 사람의 이메일" aria-label="공유할 이메일" required><button class="k-btn">추가</button></form>${mem.map(e=>`<div class="li"><div class="nm"><b>${esc(e)}</b><span>${ban.includes(e)?"올리기 금지, 불러와서 작업만 됨":"파일 올리기 됨"}</span></div><button class="k-btn w s" data-a="ban" data-e="${esc(e)}">${ban.includes(e)?"금지 풀기":"올리기 금지"}</button><button class="k-btn r s" data-a="rmm" data-e="${esc(e)}">삭제</button></div>`).join("")}</div>
+   <section class="bx out"><div class="top"><h3>작업 결과 (PC로 내려받는 파일)</h3><p>모든 폰에서 작업한 내용을 지금 시각 기준으로 합쳐서 만듭니다. 사진은 각 폰에 있습니다.</p></div>
+    ${OUT.map(([x,t,d])=>`<div class="li"><div class="nm"><b>${t}</b><span>${d}</span></div><button class="k-btn s" data-a="out" data-k="${x}">받기</button></div>`).join("")}
+    <div class="ft"><button class="k-btn full" data-a="out" data-k="all">전부 한 번에 받기 (압축파일)</button></div></section>
+   <section class="bx"><div class="top"><h3>올린 파일 (앱이 불러오는 원본)</h3><p>처음 올린 그대로입니다. 현장에서 작업한 내용은 들어 있지 않습니다.</p></div>
+    ${p.csv?file("csv","시설물 CSV"):`<div class="li"><div class="nm"><span>시설물 CSV가 아직 없습니다</span></div>${up?'<button class="k-btn s" data-a="put" data-k="csv">CSV 올리기</button>':""}</div>`}${sp.map(k=>file(k,"공간데이터")).join("")}
+    ${up&&sp.length<SP_MAX?'<div class="ft"><button class="k-btn w s" data-a="put" data-k="sp+">공간데이터 추가</button></div>':""}${up?"":'<div class="ft k-sub">올린 사람이 파일 올리기를 막아 둔 자료입니다. 받기만 됩니다.</div>'}</section>
+   ${mine?`<section class="bx"><div class="top"><h3>공유 아이디</h3><p>이 자료로 같이 일하는 사람입니다.</p></div><form class="k-row" data-add><input class="k-i" type="email" placeholder="같이 일할 사람의 이메일" aria-label="공유할 이메일" required><button class="k-btn">추가</button></form>${mem.map(e=>`<div class="li"><div class="nm"><b>${esc(e)}</b><span>${ban.includes(e)?"올리기 금지, 불러와서 작업만 됨":"파일 올리기 됨"}</span></div><button class="k-btn w s" data-a="ban" data-e="${esc(e)}">${ban.includes(e)?"금지 풀기":"올리기 금지"}</button><button class="k-btn r s" data-a="rmm" data-e="${esc(e)}">삭제</button></div>`).join("")}</section>
    <div class="k-row"><button class="k-btn w s" data-a="ren">이름 바꾸기</button><button class="k-btn r s" data-a="del">공유자료 삭제</button></div>`:""}</div>`;
   c.addEventListener("toggle",()=>{ if(c.open) openId=p.id; });
   const pb=c.querySelector("[data-p]"), prog=(t,k,n)=>{ pb.hidden=!t; pb.querySelector("span").textContent=t||""; pb.querySelector("i").style.width=n?Math.round(k*100/n)+"%":"0"; };
@@ -35,12 +43,12 @@ function card(p){ const c=document.createElement("details"); c.className="pj"; c
    get:k=>run(async()=>{ save(await down(p,k,(a,n)=>prog("받는 중",a,n)),isSp(k)&&!/\.zip$/i.test(p[k].name)?p[k].name+".zip":p[k].name); return false; },"받지 못했습니다"),
    put:k=>pick(k==="csv"?$("fcsv"):$("fsp"),fs=>run(async()=>{ if(k==="csv"){ const buf=await fs[0].arrayBuffer(); if((MERGE.text(buf.slice(0,8000)).split(/\r?\n/)[0]||"").split(",").length<12) throw new Error("시설물 CSV 형식이 아닙니다 (칸 수 부족)"); await upload(p,"csv",buf,fs[0].name,{},(a,n)=>prog("CSV 올리는 중",a,n)); }
      else{ const one=k==="sp+"?fs.map(f=>[f]):[fs]; for(const [i,g] of one.entries()){ const no=one.length>1?`(${i+1}/${one.length}) `:""; const o=await slim(g,t=>prog(no+t)); await upload(p,k,o.buf,g[0].name.replace(/\.zip$/i,"")+(g.length>1?` 외 ${g.length-1}개`:""),{layers:o.layers,srcCount:g.length},(a,n)=>prog(no+"공간데이터 올리는 중",a,n)); } } KMG.toast("올렸습니다"); },"올리지 못했습니다. 기존 파일은 그대로입니다")),
-   rmf:async k=>{ if(await sure("파일 삭제",`${p[k].name}\n\n서버에서 지웁니다. 이미 받은 폰의 파일은 그대로 남습니다.`,"삭제")) run(async()=>{ await DB.collection("projects").doc(p.id).update({[k]:firebase.firestore.FieldValue.delete(),updatedAt:Date.now()}); await wipe(p,k); },"지우지 못했습니다"); },
+   rmf:async k=>{ if(await sure("파일 삭제",`${p[k].name}\n\n서버에서 지웁니다. 이미 받은 폰의 파일은 그대로 남습니다.`,"삭제")&&await really(p[k].name)) run(async()=>{ await DB.collection("projects").doc(p.id).update({[k]:firebase.firestore.FieldValue.delete(),updatedAt:Date.now()}); await wipe(p,k); },"지우지 못했습니다"); },
    ban:(k,e)=>run(async()=>{ const F=firebase.firestore.FieldValue; await DB.collection("projects").doc(p.id).update({noUpload:ban.includes(e)?F.arrayRemove(e):F.arrayUnion(e),updatedAt:Date.now()}); },"바꾸지 못했습니다"),
    rmm:async(k,e)=>{ if(await sure("공유 아이디 삭제",`${e}\n\n이 사람은 더는 이 자료를 받거나 주고받지 못합니다.`,"삭제")) run(()=>members(p,mem.filter(x=>x!==e)),"지우지 못했습니다"); },
    ren:async()=>{ const n=await KMG.ask("이름 바꾸기","공유자료 이름",p.name); if(n) run(()=>DB.collection("projects").doc(p.id).update({name:n,updatedAt:Date.now()}).then(()=>true),"바꾸지 못했습니다"); },
-   del:async()=>{ if(await sure("공유자료 삭제",`${p.name}\n\n올린 파일과 점검 공유 기록이 서버에서 모두 지워지고 되돌릴 수 없습니다.`,"삭제")&&await sure("마지막 확인","정말 삭제할까요?","영구 삭제")) run(async()=>{ prog("삭제하는 중"); await remove(p); },"지우지 못했습니다"); },
-   merge:()=>run(async()=>{ await merge(p,prog); return false; },"작업 결과를 받지 못했습니다") };
+   del:async()=>{ if(await sure("공유자료 삭제",`${p.name}\n\n올린 파일과 점검 공유 기록이 서버에서 모두 지워지고 되돌릴 수 없습니다.`,"삭제")&&await really(p.name)) run(async()=>{ prog("삭제하는 중"); await remove(p); },"지우지 못했습니다"); },
+   out:k=>run(async()=>{ await merge(p,k,prog); return false; },"작업 결과를 받지 못했습니다") };
   c.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(b&&!b.disabled&&!busy) A[b.dataset.a](b.dataset.k,b.dataset.e); });
   const f=c.querySelector("[data-add]"); if(f) f.onsubmit=e=>{ e.preventDefault(); const v=f.querySelector("input").value.trim().toLowerCase(); if(v===me){ KMG.toast("내 아이디는 넣지 않아도 됩니다"); return; } if(mem.includes(v)){ KMG.toast("이미 있는 아이디입니다"); return; } if(mem.length>=200){ KMG.toast("공유 아이디는 200명까지입니다"); return; } run(()=>members(p,[...mem,v]),"추가하지 못했습니다"); };
   return c; }
@@ -56,11 +64,12 @@ async function remove(p){ for(const k of Object.keys(p)) if((k==="csv"||isSp(k))
 async function down(p,k,onP){ const m=p[k], col=DB.collection("projects").doc(p.id).collection("chunks"), out=new Uint8Array(m.size); let at=0;
   for(let i=0;i<m.chunks;i++){ const s=await col.doc(`${k}_${m.ver}_${i}`).get(); if(!s.exists) throw new Error("파일이 방금 바뀌었습니다. 화면을 새로고침한 뒤 다시 받으세요."); const u=s.get("d").toUint8Array(); if(at+u.length>m.size) throw new Error("받은 파일이 깨졌습니다. 다시 받으세요."); out.set(u,at); at+=u.length; onP&&onP(i+1,m.chunks); }
   if(at!==m.size||(m.hash&&await sha(out)!==m.hash)) throw new Error("받은 파일이 깨졌습니다. 다시 받으세요."); return out; }
-// 작업 결과 합치기: 올린 CSV + 실시간 점검·유지보수·신규 → 압축파일
-async function merge(p,prog){ prog("작업 내용 읽는 중"); const doc=await DB.collection("projects").doc(p.id).get(); if(!doc.exists) throw new Error("삭제된 공유자료입니다"); p={id:p.id,...doc.data()}; const r=await KMG.rtdb(); const [a,b]=await Promise.all([r.ref("rows/"+p.id).once("value"),r.ref("newPoints/"+p.id).once("value")]);
-  const csv=p.csv?await down(p,"csv",(k,n)=>prog("CSV 받는 중",k,n)):null; prog("합치는 중"); const base=(p.csv?p.csv.name:p.name).replace(/\.csv$/i,""); const o=MERGE.build(csv,a.val(),b.val(),base); if(!o.files.length){ await KMG.dlg({title:"받을 내용이 없습니다",text:"아직 올린 CSV도, 공유된 작업도 없습니다."}); return; }
-  const z=new JSZip(); o.files.forEach(f=>z.file(f.name.replace(/[\\/:*?"<>|]/g,"_"),f.text)); const d=new Date(), s=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`; save(await z.generateAsync({type:"blob",compression:"DEFLATE"}),`${base}_작업결과_${s}.zip`);
-  await KMG.dlg({title:"작업 결과를 받았습니다",text:`점검 ${o.insp}건, 유지보수 ${o.maint}건, 신규선점 ${o.news}건을 합쳤습니다.\n\n${o.files.map(f=>f.name).join("\n")}`+(o.miss?`\n\n지금 CSV에 없는 일련번호의 점검 ${o.miss}건은 뺐습니다. (CSV를 바꿔 올린 경우)`:"")+"\n\n인터넷이 끊긴 폰의 작업은 그 폰이 다시 연결돼야 들어옵니다."}); }
+// 작업 결과 받기: 올린 CSV + 실시간 점검·유지보수·신규를 합쳐 고른 것 하나(want) 또는 전부(all, 압축파일)
+async function merge(p,want,prog){ prog("작업 내용 읽는 중"); const doc=await DB.collection("projects").doc(p.id).get(); if(!doc.exists) throw new Error("삭제된 공유자료입니다"); p={id:p.id,...doc.data()}; const r=await KMG.rtdb(); const [a,b]=await Promise.all([r.ref("rows/"+p.id).once("value"),r.ref("newPoints/"+p.id).once("value")]);
+  const csv=p.csv?await down(p,"csv",(k,n)=>prog("CSV 받는 중",k,n)):null; prog("합치는 중"); const base=(p.csv?p.csv.name:p.name).replace(/\.csv$/i,""), o=MERGE.build(csv,a.val(),b.val(),base), T=k=>OUT.find(x=>x[0]===k)[1], N={csv:`점검완 ${o.insp}건 표시`,log:`${o.insp}건`,mt:`${o.maint}건`,np:`${o.news}건`};
+  const fs=want==="all"?o.files:o.files.filter(f=>f.kind===want); if(!fs.length){ await KMG.dlg({title:"받을 내용이 없습니다",text:want==="all"?"아직 올린 CSV도, 공유된 작업도 없습니다.":want==="csv"?"시설물 CSV를 아직 안 올렸습니다.":`아직 공유된 ${T(want)}이 없습니다.`}); return; }
+  const d=new Date(), s=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`; if(want==="all"){ const z=new JSZip(); fs.forEach(f=>z.file(f.name.replace(/[\\/:*?"<>|]/g,"_"),f.text)); save(await z.generateAsync({type:"blob",compression:"DEFLATE"}),`${base}_작업결과_${s}.zip`); } else save(fs[0].text,fs[0].name);
+  await KMG.dlg({title:"받았습니다",html:"<ul>"+fs.map(f=>`<li><b>${T(f.kind)}</b> ${N[f.kind]}<br>${esc(f.name)}</li>`).join("")+"</ul>"+(o.miss?`<p>지금 CSV에 없는 일련번호의 점검 ${o.miss}건은 뺐습니다. CSV를 바꿔 올렸을 때 생깁니다.</p>`:"")+"<p>인터넷이 끊긴 폰의 작업은 그 폰이 다시 연결돼야 들어옵니다.</p>"}); }
 // 파일 올리기 (앱과 같은 방식): 새 조각 전부 → 정보 교체 → 옛 조각 삭제. 실패하면 올리던 조각만 지움. 올리는 사이 남이 바꿨으면 멈춤
 async function upload(p,kind0,buf,name,extra,onP){ if(!buf.byteLength) throw new Error("빈 파일입니다"); if(buf.byteLength>900*1048576) throw new Error("파일이 너무 큽니다 (900MB 초과)");
   const pref=DB.collection("projects").doc(p.id), now=(await pref.get()).data()||{}; let kind=kind0; if(kind==="sp+"){ kind="sp"; for(let i=2;now[kind];i++) kind="sp"+i; if(kind!=="sp"&&+kind.slice(2)>SP_MAX) throw new Error(`공간데이터는 공유자료 하나에 ${SP_MAX}개까지입니다`); }

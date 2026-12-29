@@ -16,7 +16,7 @@ const fit=(a,n)=>Array.from({length:Math.max(n,a.length)},(_,i)=>a[i]??"");
 // 주소 글 → 도로명, 시작본번, 시작부번, 종료본번, 종료부번
 function parts(s){ const t=(s||"").trim(); if(!t||t===NONE) return ["","","","",""]; const g=/^(.*?\S)\s+(\d+)(?:-(\d+))?(?:\s*([→↔↑←↓~])\s*(?:(\d+)(?:-(\d+))?)?)?$/.exec(t); if(!g) return [t,"","","",""]; return [g[1],g[2],g[3]||"0",g[5]||"",g[5]?(g[6]||"0"):""]; }
 const keyOf=r=>(r[SERIAL]||"").trim()||"이름|"+(r[NAME]||"");
-// csv=올린 CSV 바이트(없으면 null), rows·points=실시간 서버 내용, base=파일 이름 앞부분. 결과: files[{name,text}], 점검·유지보수·신규 건수
+// csv=올린 CSV 바이트(없으면 null), rows·points=실시간 서버 내용, base=파일 이름 앞부분. 결과: files[{kind,name,text}], 점검·유지보수·신규 건수
 function build(csv,rows,points,base){
   const data=csv?dec(text(csv)):[], files=[], insp=[], maint=[]; let miss=0;
   for(const v of Object.values(rows||{})){ let d; try{ d=JSON.parse(v.d); }catch(e){ continue; } if(d.mt){ if(d.del!==true&&Array.isArray(d.c)&&d.c.length>=18) maint.push(d); } else if(String(d.serial||"").trim()) insp.push(d); }
@@ -25,12 +25,12 @@ function build(csv,rows,points,base){
     const h=fit(data[0],18), drop=new Set(h.map((v,i)=>i>=18&&/^[xy]$/i.test(v.trim())?i:-1).filter(i=>i>=0)), cut=a=>drop.size?a.filter((_,i)=>!drop.has(i)):a; const orig=data.map(r=>r), logs=new Map(); // UTMK x·y 칸은 좌표가 바뀌면 틀어지므로 기록 파일에서 뺌 (앱과 같음)
     for(const d of insp){ const l=idx.get(String(d.serial).trim()), i=l&&(l[(d.n||1)-1]??l[0]); if(i===undefined){ miss++; continue; } const r=data[i]=fit(data[i],SURVEY+1); r[SURVEY]=DONE;
       const a=fit(orig[i],Math.max(18,orig[i].length)); a[SURVEY]=DONE; a[DETAIL]=d.log!==undefined?d.log:(d.det||"").trim()||"빠른점검처리상세내용없음"; if(typeof d.la==="number"&&typeof d.lo==="number"){ a[LAT]=String(d.la); a[LNG]=String(d.lo); } logs.delete(i); logs.set(i,a); }
-    files.push({name:base+".csv",text:"\uFEFF"+data.map(enc).join("")});
-    if(logs.size){ const lh=[...h]; if(!lh[DETAIL].trim()) lh[DETAIL]="점검세부내용"; files.push({name:base+"_점검내용기록파일.csv",text:"\uFEFF"+enc(cut(lh))+[...logs.values()].map(a=>enc(cut(a))).join("")}); }
+    files.push({kind:"csv",name:base+"_점검반영.csv",text:"\uFEFF"+data.map(enc).join("")});
+    if(logs.size){ const lh=[...h]; if(!lh[DETAIL].trim()) lh[DETAIL]="점검세부내용"; files.push({kind:"log",name:base+"_점검내용기록파일.csv",text:"\uFEFF"+enc(cut(lh))+[...logs.values()].map(a=>enc(cut(a))).join("")}); }
     if(maint.length){ const mh=[...h]; if(!mh[DETAIL].trim()) mh[DETAIL]="점검내용"; const ch=cut(mh), by=new Map(); for(const r of orig.slice(1)) if(!by.has(keyOf(r))) by.set(keyOf(r),r);
-      files.push({name:base+"_유지보수용목록내용.csv",text:"\uFEFF"+enc([...ch,...TAIL])+maint.map(d=>{ const src=d.c.length<ch.length?by.get(d.mt):null, b=src?cut(fit(src,h.length)):[]; const c=Array.from({length:ch.length},(_,i)=>i<d.c.length?String(d.c[i]??""):b[i]??""); const loc=[0,1,2].map(i=>String((d.loc||[])[i]??"")); return enc([...c,...parts(c[ADDR]),...((c[KIND]||"").includes("도로명판")?parts(c[BACK]):["","","","",""]),...loc]); }).join("")}); } }
+      files.push({kind:"mt",name:base+"_유지보수용목록내용.csv",text:"\uFEFF"+enc([...ch,...TAIL])+maint.map(d=>{ const src=d.c.length<ch.length?by.get(d.mt):null, b=src?cut(fit(src,h.length)):[]; const c=Array.from({length:ch.length},(_,i)=>i<d.c.length?String(d.c[i]??""):b[i]??""); const loc=[0,1,2].map(i=>String((d.loc||[])[i]??"")); return enc([...c,...parts(c[ADDR]),...((c[KIND]||"").includes("도로명판")?parts(c[BACK]):["","","","",""]),...loc]); }).join("")}); } }
   const np=[]; for(const v of Object.values(points||{})){ try{ const a=JSON.parse(v.d); if(Array.isArray(a)&&String(a[0]??"").trim()) np.push(fit(a.map(x=>String(x??"")),NP.length).slice(0,NP.length)); }catch(e){} }
-  if(np.length){ np.sort((a,b)=>a[0].localeCompare(b[0],"ko",{numeric:true})); files.push({name:base+"_신규선점.csv",text:"\uFEFF"+enc(NPO.map(i=>NP[i]))+np.map(r=>enc(NPO.map(i=>r[i]))).join("")}); }
+  if(np.length){ np.sort((a,b)=>a[0].localeCompare(b[0],"ko",{numeric:true})); files.push({kind:"np",name:base+"_신규선점.csv",text:"\uFEFF"+enc(NPO.map(i=>NP[i]))+np.map(r=>enc(NPO.map(i=>r[i]))).join("")}); }
   return {files,insp:insp.length-miss,maint:maint.length,news:np.length,miss}; }
 root.MERGE={build,dec,enc,text}; if(typeof module!=="undefined") module.exports=root.MERGE;
 })(typeof window!=="undefined"?window:globalThis);

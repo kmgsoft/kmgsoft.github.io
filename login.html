@@ -35,7 +35,7 @@ async function enter(tell){ const r=await KMG.state();
   if(r.code==="login") return; if(r.code==="blocked"){ say("관리자가 차단한 계정입니다. 문의해 주세요.","err"); return; }
   if(r.code==="profile"){ location.replace("signup.html"); return; }
   if(r.code==="verify"){ $("vt").textContent=`${r.u.email} 로 보낸 메일의 링크를 누른 뒤 [인증했습니다]를 누르세요.\n메일이 안 보이면 스팸함을 확인하세요.`; $("pLogin").hidden=true; $("pVerify").hidden=false; return; }
-  if(tell&&r.d.isTester!==true){ await KMG.conf(); const p=KMG.period(r.d); await KMG.dlg({title:p.h,text:p.t||"앱을 켜서 같은 아이디로 로그인하세요."}); }
+  if(tell){ await KMG.conf(); const p=KMG.period(r.d); await KMG.dlg({title:p.h,text:p.t||"앱을 켜서 같은 아이디로 로그인하세요."}); }
   location.replace(KMG.next()); }
 $("f").onsubmit=async e=>{ e.preventDefault(); $("go").disabled=true; say("로그인하는 중");
   try{ const {auth}=await KMG.load(); await auth.signInWithEmailAndPassword($("em").value.trim(),$("pw").value); say(""); await enter(true); }catch(x){ say(KMG.emsg(x),"err"); } $("go").disabled=false; };
