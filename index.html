@@ -21,8 +21,9 @@
   .qr{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:#1f2933;background:#fff;border:1px solid #e2e6ea;border-radius:14px;padding:12px;font-size:14px;font-weight:600;text-align:center}
   .qr svg{width:170px;height:170px;display:block}
   footer{margin-top:48px;color:#9aa5b1;font-size:13px;text-align:center}
-  .brand{position:fixed;right:18px;bottom:16px;color:#9aa5b1;font-size:13px;font-weight:700;letter-spacing:.5px}
-  @media (max-width:480px){ .hero{font-size:30px} .brand{position:static;margin-top:8px} }
+  .brand{position:fixed;right:18px;bottom:16px;color:#9aa5b1;font-size:13px;font-weight:700;letter-spacing:.5px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;mix-blend-mode:multiply}
+  .brand img{display:block}
+  @media (max-width:480px){ .hero{font-size:30px} .brand{position:static;margin-top:8px;align-items:center} }
 </style>
 </head>
 <body>
@@ -37,6 +38,6 @@
     <a class="btn btn-sub" href="delete.html">회원 탈퇴 (계정 삭제)</a>
   </div>
   <footer>© 2026 케이엠지소프트</footer>
-  <span class="brand">KMGSoft</span>
+  <span class="brand"><img src="vision_logo.png" alt="비전기술" width="67" height="24">KMGSoft</span>
 </body>
 </html>

@@ -128,7 +128,7 @@ function card(p){ const c=document.createElement("div"); c.className="card";
     try{ const buf=await f.arrayBuffer(); const head=new TextDecoder("utf-8").decode(buf.slice(0,4000)).split(/\r?\n/)[0]||""; if(head.split(",").length<12) throw new Error("시설물 CSV 형식이 아닙니다 (열 개수 부족)");
       await upload(p,"csv",buf,f.name,{},(k,n)=>prog(k,n,"CSV 올리는 중...")); busy(false); msg.textContent="CSV를 올렸습니다."; msg.className="msg ok"; setTimeout(loadList,800); }catch(e){ fail("올리기 실패: "+emsg(e)+"\n기존 자료는 그대로입니다."); } };
   fsp.onchange=async()=>{ const fs=[...fsp.files]; fsp.value=""; if(!fs.length) return; busy(true,"공간데이터 고르는 중...");
-    try{ const o=await slim(fs,t=>{ msg.textContent=t; }); await upload(p,"sp",o.buf,fs.length>1?`공간데이터 ${fs.length}개 묶음.zip`:"공간데이터.zip",{layers:o.layers,srcCount:fs.length},(k,n)=>prog(k,n,`공간데이터 올리는 중 (${mb(o.buf.byteLength)})...`));
+    try{ const o=await slim(fs,t=>{ msg.textContent=t; }); await upload(p,"sp",o.buf,fs[0].name.replace(/\.zip$/i,"")+(fs.length>1?` 외 ${fs.length-1}개`:"")+".zip",{layers:o.layers,srcCount:fs.length},(k,n)=>prog(k,n,`공간데이터 올리는 중 (${mb(o.buf.byteLength)})...`));
       busy(false); msg.textContent=`공간데이터를 올렸습니다 (${mb(o.buf.byteLength)})\n담긴 레이어: ${o.layers.join("·")}`; msg.className="msg ok"; setTimeout(loadList,1500); }catch(e){ fail("올리기 실패: "+emsg(e)+"\n기존 자료는 그대로입니다."); } };
   c.querySelector('[data-a="mem"]').onclick=()=>{ memBox.classList.remove("hidden"); memBox.querySelector("textarea").value=(p.memberEmails||[]).join("\n"); };
   c.querySelector('[data-a="memCancel"]').onclick=()=>memBox.classList.add("hidden");
