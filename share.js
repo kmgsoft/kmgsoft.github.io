@@ -50,10 +50,13 @@ function card(p){ const c=document.createElement("details"); c.className="pj"; c
    del:async()=>{ if(await sure("공유자료 삭제",`${p.name}\n\n올린 파일과 점검 공유 기록이 서버에서 모두 지워지고 되돌릴 수 없습니다.`,"삭제")&&await really(p.name)) run(async()=>{ prog("삭제하는 중"); await remove(p); },"지우지 못했습니다"); },
    out:k=>run(async()=>{ await merge(p,k,prog); return false; },"작업 결과를 받지 못했습니다") };
   c.addEventListener("click",e=>{ const b=e.target.closest("[data-a]"); if(b&&!b.disabled&&!busy) A[b.dataset.a](b.dataset.k,b.dataset.e); });
-  const f=c.querySelector("[data-add]"); if(f) f.onsubmit=e=>{ e.preventDefault(); const v=f.querySelector("input").value.trim().toLowerCase(); if(v===me){ KMG.toast("내 아이디는 넣지 않아도 됩니다"); return; } if(mem.includes(v)){ KMG.toast("이미 있는 아이디입니다"); return; } if(mem.length>=200){ KMG.toast("공유 아이디는 200명까지입니다"); return; } run(()=>members(p,[...mem,v]),"추가하지 못했습니다"); };
+  const f=c.querySelector("[data-add]"); if(f) f.onsubmit=e=>{ e.preventDefault(); const v=f.querySelector("input").value.trim().toLowerCase(); if(v===me){ KMG.toast("내 아이디는 넣지 않아도 됩니다"); return; } if(mem.includes(v)){ KMG.toast("이미 있는 아이디입니다"); return; } if(mem.length>=200){ KMG.toast("공유 아이디는 200명까지입니다"); return; } run(async()=>{ if(!await joined(v)) return false; await members(p,[...mem,v]); },"추가하지 못했습니다"); };
   return c; }
 // 파일 고르기
 function pick(i,cb){ i.value=""; i.onchange=()=>{ const fs=[...i.files]; if(fs.length) cb(fs); }; i.click(); }
+// 추가할 아이디가 가입·메일 인증까지 끝난 계정인지 서버에 확인. 아니면 가입부터 하라고 안내 (앱 ShareUi.joined 와 같음)
+async function joined(e){ const {app}=await KMG.load(); if(!app.functions) await KMG.js("https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"); const r=await app.functions("asia-northeast3").httpsCallable("memberCheck")({email:e}); if(r.data&&r.data.ok===true) return true;
+  await KMG.dlg({title:"가입 안 된 아이디",text:`${e}\n\n아직 가입하지 않았거나 메일 인증을 끝내지 않은 아이디입니다.\n이 아이디로 먼저 회원가입을 한 뒤 다시 추가하세요.`}); return false; }
 // 공유 아이디 저장: 실시간 서버 + 목록 (빠진 사람의 올리기 금지 표시도 같이 뺌)
 async function members(p,list){ const r=await KMG.rtdb(), m={}; list.forEach(x=>m[ekey(x)]=true); await r.ref("projMembers/"+p.id).set(m); await DB.collection("projects").doc(p.id).update({memberEmails:list,noUpload:(p.noUpload||[]).filter(x=>list.includes(x)),updatedAt:Date.now()}); }
 // 파일 조각 지우기
