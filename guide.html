@@ -32,8 +32,7 @@ code{background:#eef2f6;border-radius:5px;padding:2px 6px;font-size:.9em}
 .toc summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:56px;font-size:18px;font-weight:700}.toc summary::-webkit-details-marker{display:none}body.k .toc{padding:0 20px}.toc nav{padding:8px 0 20px}.toc summary span{font-size:15px;font-weight:600;color:var(--k-blue)}.toc[open] .op,.toc:not([open]) .cl{display:none}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 16px}body.k .big a{display:flex;flex-direction:column;background:var(--k-blue);color:#fff;border-radius:12px;padding:20px;text-decoration:none}body.k .big a:hover{background:var(--k-blue-d)}.big strong{font-size:22px;line-height:1.3;margin:0 0 8px}.big span{flex:1;font-size:15px}.big em{font-style:normal;font-weight:700;font-size:15px;margin-top:14px;text-decoration:underline;text-underline-offset:3px}@media(max-width:640px){.big{grid-template-columns:1fr}}@media(max-width:760px){html{scroll-padding-top:108px}}
 .ch.first{border-top:0!important;padding-top:16px!important}.bad{list-style:none;padding:0;counter-reset:b}.bad li{counter-increment:b;position:relative;padding:14px 0 14px 44px;margin:0!important;border-bottom:1px solid var(--k-line)}.bad li::before{content:counter(b);position:absolute;left:0;top:14px;width:28px;height:28px;border-radius:50%;background:var(--k-bad);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}.bad strong{display:block;font-size:18px;line-height:1.45}.bad span{color:var(--k-sub)}body.k .nt{font-size:14px;color:var(--k-sub)}
-td>a{white-space:nowrap}body.k .bad li.hot{background:#fdecea;border:2px solid var(--k-bad);border-radius:12px;padding:16px 16px 16px 56px;margin:14px 0!important}.bad li.hot::before{left:14px;top:16px}.bad .hot strong{font-size:20px;color:var(--k-bad)}body.k .bad .hot span{color:inherit}.cmp tr.hot td:nth-child(2){background:#fdecea}.cmp .hot td:nth-child(2) strong,.cmp .hot .h{color:var(--k-bad)}
-.cmp th:first-child{width:24%}.cmp th:nth-child(2){width:32%}.cmp td:last-child{background:var(--k-tint)}.cmp b{display:inline-block;min-width:1.2em}.cmp .o{color:var(--k-ok)}.cmp .x{color:var(--k-bad)}.cmp .h{color:#a15c00}
+td>a{white-space:nowrap}.cmp th:first-child{width:24%}.cmp th:nth-child(2){width:32%}.cmp td:last-child{background:var(--k-tint)}.cmp b{display:inline-block;min-width:1.2em}.cmp .o{color:var(--k-ok)}.cmp .x{color:var(--k-bad)}.cmp .h{color:#a15c00}
 </style>
 </head>
 <body class="k">
@@ -112,7 +111,7 @@ td>a{white-space:nowrap}body.k .bad li.hot{background:#fdecea;border:2px solid v
 <li><strong>지도를 아주 가까이 확대해야 마커가 보입니다.</strong><span>어디에 몇 개가 남았는지 한눈에 볼 수 없습니다.</span></li>
 <li><strong>인터넷이 안 되는 곳에서는 쓸 수 없습니다.</strong><span>산골이나 신호가 약한 마을에서는 작업이 멈춥니다.</span></li>
 <li><strong>점검상태에 '철거'가 없습니다.</strong><span>망실로 고르고, 점검결과 칸에 '철거'라고 직접 써야 합니다.</span></li>
-<li class="hot"><strong>점검결과에 쓴 글이 사라지는 경우가 있습니다.</strong><span>철거된 시설물을 망실로 점검하고 점검결과에 '철거'라고 썼는데, 그 글이 사라진 경우가 있었습니다. <b>그러면 철거가 아니라 망실로만 남아서, 나중에 유지보수할 때 문제가 생깁니다.</b></span></li>
+<li><strong>점검결과에 쓴 글이 남지 않으면 확인할 방법이 없습니다.</strong><span>점검결과에 쓴 글이 사라진 경우가 발생한 적이 있습니다.</span></li>
 </ol>
 <p><strong>이 앱은 네 가지가 모두 됩니다.</strong> 사진과 점검내역이 폰에도 저장되고, 점검 현황은 같이 일하는 사람과 공유됩니다.</p>
 <p class="nt">현장에서 일제조사를 하며 겪은 내용입니다. 2026년 카이스 모바일 화면 기준이며, 카이스가 바뀌면 달라질 수 있습니다.</p>
@@ -127,7 +126,7 @@ td>a{white-space:nowrap}body.k .bad li.hot{background:#fdecea;border:2px solid v
 <tr><td>지도에서 마커 보기</td><td><b class="x">✕</b> 많이 확대해야 보임</td><td><b class="o">○</b> 멀리서도 보임. 몇만 건도 한 번에</td></tr>
 <tr><td>인터넷 안 되는 곳</td><td><b class="x">✕</b> 사용 불가</td><td><b class="o">○</b> 지도, 촬영, 점검 기록은 그대로 됨. 카이스 입력은 인터넷 될 때</td></tr>
 <tr><td>'철거' 점검</td><td><b class="x">✕</b> 항목 없음. 망실로 고르고 글로 씀</td><td><b class="o">○</b> <span class="k">철거</span>를 누르면 카이스에 망실과 '철거' 글을 넣어줌</td></tr>
-<tr class="hot"><td>점검결과에 쓴 글</td><td><b class="h">△</b> <strong>사라지는 경우가 있음.</strong> '철거' 글이 사라지면 망실로만 남아 유지보수할 때 문제가 됨</td><td><b class="o">○</b> <strong>폰의 점검기록 파일에도 남음.</strong> 나중에 '철거'였는지 확인 가능</td></tr>
+<tr><td>점검결과에 쓴 글</td><td><b class="h">△</b> 사라진 적이 있음</td><td><b class="o">○</b> 폰의 점검기록 파일에도 남음</td></tr>
 <tr><td>사진 폰에 저장</td><td><b class="x">✕</b> 안 됨</td><td><b class="o">○</b> 날짜, 종류별 폴더로 정리</td></tr>
 <tr><td>점검내역 폰에 저장</td><td><b class="x">✕</b> 안 됨</td><td><b class="o">○</b> 엑셀로 열리는 CSV로 저장</td></tr>
 <tr><td>점검 현황 공유</td><td><b class="o">○</b> 됨</td><td><b class="o">○</b> 됨. 끝낸 시설물이 다른 폰 지도에 바로 표시</td></tr>
